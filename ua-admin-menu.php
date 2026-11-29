@@ -100,6 +100,29 @@ function uaam_admin_menu() {
 }
 add_action('admin_menu', 'uaam_admin_menu', 9999);
 
+
+function uaam_paybox_license_status() {
+    $cfg = get_option('uaam_payment_settings', array());
+    if (empty($cfg['paybox_url']) || empty($cfg['service'])) return null;
+    $email = sanitize_email(wp_get_current_user()->user_email);
+    if (!$email) return null;
+    $cache_key = 'uaam_pb_' . md5($cfg['paybox_url'] . '|' . $cfg['service'] . '|' . $email);
+    $cached = get_transient($cache_key);
+    if (false !== $cached) return $cached;
+    $url = trailingslashit($cfg['paybox_url']) . 'wp-json/upb/v1/license/status';
+    $response = wp_remote_post($url, array(
+        'timeout' => 8,
+        'headers' => array('Accept' => 'application/json'),
+        'body' => array('service' => $cfg['service'], 'email' => $email)
+    ));
+    if (is_wp_error($response)) return array('valid' => false, 'error' => true);
+    $data = json_decode(wp_remote_retrieve_body($response), true);
+    if (!is_array($data) || !array_key_exists('valid', $data)) return array('valid' => false, 'error' => true);
+    $result = array('valid' => (bool) $data['valid'], 'status' => sanitize_text_field($data['status'] ?? ''), 'expires' => sanitize_text_field($data['expires'] ?? ''));
+    set_transient($cache_key, $result, 10 * MINUTE_IN_SECONDS);
+    return $result;
+}
+
 function uaam_settings_page() {
     if (!current_user_can('manage_options')) return;
     $tree = uaam_user_layout();
@@ -129,6 +152,20 @@ function uaam_settings_page() {
         </table>
         <?php submit_button(uaam_text('Зберегти параметри оплати', 'Save payment settings')); ?>
       </form>
+      <?php
+      $license = uaam_paybox_license_status();
+      if (is_array($license)) :
+      ?>
+      <p><strong><?php echo esc_html(uaam_text('Статус ліцензії UA Pay Box:', 'UA Pay Box license status:')); ?></strong>
+      <?php
+      if (!empty($license['error'])) echo esc_html(uaam_text('Не вдалося зв’язатися з Pay Box або отримати відповідь.', 'Could not contact Pay Box or read its response.'));
+      elseif (!empty($license['valid'])) echo esc_html(uaam_text('Активна', 'Active'));
+      else echo esc_html(uaam_text('Неактивна', 'Inactive'));
+      if (!empty($license['status'])) echo ' (' . esc_html($license['status']) . ')';
+      if (!empty($license['expires'])) echo ' — ' . esc_html($license['expires']);
+      ?>
+      </p>
+      <?php endif; ?>
       <p class="description"><?php echo esc_html(uaam_text('Product ID, Plan ID та секрет Freemius налаштовуються у UA Pay Box. Тут задаються адреса Pay Box, ідентифікатор послуги та Checkout URL.', 'Configure Product ID, Plan ID and Freemius secret in UA Pay Box. Set the Pay Box URL, service identifier and Checkout URL here.')); ?></p>
     </div>
     <?php
