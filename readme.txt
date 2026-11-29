@@ -22,4 +22,4 @@ Organize the WordPress admin sidebar with drag and drop. Create custom headings 
 4. Drag items and press Save.
 
 == Notes ==
-The payment settings section stores Freemius product/plan identifiers and an optional checkout URL for a future UA Pay Box API connection. It does not perform license validation until the Pay Box API contract is connected.
+The payment settings section connects to UA Pay Box using its REST endpoint POST /wp-json/upb/v1/license/status. Configure the Pay Box base URL and service slug here; configure Freemius Product ID, Plan ID, Checkout URL and Product Secret in UA Pay Box. The plugin checks the current administrator email and displays the license status. It does not add paid feature restrictions because no Pro-only feature set has been specified.
