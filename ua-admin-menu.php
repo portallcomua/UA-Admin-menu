@@ -121,9 +121,6 @@ function uaam_settings_page() {
       <div class="uaam-editor">
         <ul id="uaam-root" class="uaam-sort-list"><?php uaam_render_nodes($tree); ?></ul>
       </div>
-      <hr>
-      <h2><?php echo esc_html(uaam_text('Оплата через UA Project Manager', 'Payments via UA Project Manager')); ?></h2>
-      <p><?php echo esc_html(uaam_text('Налаштування Freemius та Pay Box знаходяться в UA Project Manager → Оплати: послуги. UA Admin Menu автоматично реєструє там свою послугу.', 'Configure Freemius and Pay Box in UA Project Manager → Payments: Services. UA Admin Menu automatically registers its service there.')); ?></p>
     </div>
     <?php
 }
