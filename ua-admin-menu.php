@@ -50,7 +50,7 @@ function uaam_get_menu_tree() {
                 if (empty($sub[2])) continue;
                 $subslug = (string)$sub[2];
                 $children[] = array(
-                    'id' => sanitize_html_class($subslug),
+                    'id' => $subslug,
                     'label' => wp_strip_all_tags($sub[0]),
                     'type' => 'item',
                     'children' => array()
@@ -123,13 +123,13 @@ function uaam_settings_page() {
       <form method="post" action="options.php">
         <?php settings_fields('uaam_payment_group'); ?>
         <table class="form-table">
-          <tr><th><label for="uaam-product-id">Freemius Product ID</label></th><td><input class="regular-text" id="uaam-product-id" name="uaam_payment_settings[product_id]" value="<?php echo esc_attr($pay['product_id'] ?? ''); ?>"></td></tr>
-          <tr><th><label for="uaam-plan-id">Freemius Plan ID</label></th><td><input class="regular-text" id="uaam-plan-id" name="uaam_payment_settings[plan_id]" value="<?php echo esc_attr($pay['plan_id'] ?? ''); ?>"></td></tr>
-          <tr><th><label for="uaam-checkout-url"><?php echo esc_html(uaam_text('Посилання на оплату / Pay Box', 'Payment / Pay Box URL')); ?></label></th><td><input type="url" class="regular-text" id="uaam-checkout-url" name="uaam_payment_settings[checkout_url]" value="<?php echo esc_attr($pay['checkout_url'] ?? ''); ?>" placeholder="https://"></td></tr>
+          <tr><th><label for="uaam-paybox-url">UA Pay Box URL</label></th><td><input type="url" class="regular-text" id="uaam-paybox-url" name="uaam_payment_settings[paybox_url]" value="<?php echo esc_attr($pay['paybox_url'] ?? ''); ?>" placeholder="https://example.com"></td></tr>
+          <tr><th><label for="uaam-service">Pay Box Service ID / slug</label></th><td><input class="regular-text" id="uaam-service" name="uaam_payment_settings[service]" value="<?php echo esc_attr($pay['service'] ?? ''); ?>"></td></tr>
+          <tr><th><label for="uaam-checkout-url"><?php echo esc_html(uaam_text('Посилання Freemius Checkout', 'Freemius Checkout URL')); ?></label></th><td><input type="url" class="regular-text" id="uaam-checkout-url" name="uaam_payment_settings[checkout_url]" value="<?php echo esc_attr($pay['checkout_url'] ?? ''); ?>" placeholder="https://"></td></tr>
         </table>
         <?php submit_button(uaam_text('Зберегти параметри оплати', 'Save payment settings')); ?>
       </form>
-      <p class="description"><?php echo esc_html(uaam_text('Поля оплати підготовлені для централізованої конфігурації. Перевірка ліцензій та видача Pro-доступу активуються після узгодження API UA Pay Box.', 'Payment fields are ready for centralized configuration. License checks and Pro access will be enabled after the UA Pay Box API is connected.')); ?></p>
+      <p class="description"><?php echo esc_html(uaam_text('Product ID, Plan ID та секрет Freemius налаштовуються у UA Pay Box. Тут задаються адреса Pay Box, ідентифікатор послуги та Checkout URL.', 'Configure Product ID, Plan ID and Freemius secret in UA Pay Box. Set the Pay Box URL, service identifier and Checkout URL here.')); ?></p>
     </div>
     <?php
 }
@@ -140,8 +140,8 @@ function uaam_register_settings() {
         'sanitize_callback' => function($value) {
             $value = is_array($value) ? $value : array();
             return array(
-                'product_id' => sanitize_text_field($value['product_id'] ?? ''),
-                'plan_id' => sanitize_text_field($value['plan_id'] ?? ''),
+                'paybox_url' => untrailingslashit(esc_url_raw($value['paybox_url'] ?? '')),
+                'service' => sanitize_text_field($value['service'] ?? ''),
                 'checkout_url' => esc_url_raw($value['checkout_url'] ?? '')
             );
         }
@@ -185,7 +185,7 @@ function uaam_enqueue_admin($hook) {
     if ($hook !== 'settings_page_' . UAAM_SLUG) return;
     wp_enqueue_script('jquery-ui-sortable');
     wp_enqueue_style('dashicons');
-    wp_register_script('uaam-admin', '', array('jquery', 'jquery-ui-sortable'), UAAM_VERSION, true);
+    wp_register_script('uaam-admin', false, array('jquery', 'jquery-ui-sortable'), UAAM_VERSION, true);
     wp_enqueue_script('uaam-admin');
     $data = array(
         'ajax' => admin_url('admin-ajax.php'),
@@ -251,7 +251,9 @@ function uaam_enqueue_admin($hook) {
 JS;
     wp_add_inline_script('uaam-admin', $js);
     $css = '.uaam-wrap{max-width:900px}.uaam-toolbar{display:flex;align-items:center;gap:10px;margin:18px 0}.uaam-editor{max-width:760px}.uaam-sort-list{list-style:none;margin:0 0 0 22px;min-height:12px;padding:4px}.uaam-editor>#uaam-root{margin-left:0;background:#fff;border:1px solid #c3c4c7;padding:12px}.uaam-sort-item{margin:5px 0}.uaam-row{display:flex;align-items:center;gap:9px;min-height:38px;padding:5px 10px;background:#f6f7f7;border:1px solid #c3c4c7;border-radius:3px;cursor:move}.uaam-sort-item[data-type=group]>.uaam-row{background:#eaf3fb;border-color:#8cabc5}.uaam-row .uaam-rename{margin-left:auto}.uaam-drag{margin-left:auto;color:#646970}.uaam-sort-item[data-type=group] .uaam-drag{margin-left:0}.uaam-placeholder{height:42px;border:2px dashed #2271b1;background:#f0f6fc;margin:5px 0}.uaam-row .uaam-rename+.uaam-drag{margin-left:0}#uaam-status{font-weight:600}';
-    wp_add_inline_style('wp-admin', $css);
+    wp_register_style('uaam-admin-style', false, array(), UAAM_VERSION);
+    wp_enqueue_style('uaam-admin-style');
+    wp_add_inline_style('uaam-admin-style', $css);
 }
 add_action('admin_enqueue_scripts', 'uaam_enqueue_admin');
 
@@ -271,7 +273,7 @@ function uaam_apply_user_layout() {
     $clean = uaam_filter_layout($layout, $valid);
     if (!$clean) return;
     $data = array('layout' => $clean);
-    wp_register_script('uaam-reorder', '', array(), UAAM_VERSION, true);
+    wp_register_script('uaam-reorder', false, array(), UAAM_VERSION, true);
     wp_enqueue_script('uaam-reorder');
     wp_add_inline_script('uaam-reorder', 'window.UAAM_REORDER=' . wp_json_encode($data) . ';');
     $js = <<<'JS'
@@ -279,8 +281,8 @@ function uaam_apply_user_layout() {
   function findItem(id){
     var el=document.getElementById(id);
     if(el) return el;
-    var all=document.querySelectorAll('#adminmenu li');
-    for(var i=0;i<all.length;i++){ if(all[i].id===id) return all[i]; }
+    var all=document.querySelectorAll('#adminmenu a');
+    for(var i=0;i<all.length;i++){ var href=all[i].getAttribute('href')||''; if(href===id || href.indexOf(id)>=0) return all[i].closest('li'); }
     return null;
   }
   function render(nodes, target){
