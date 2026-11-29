@@ -2,7 +2,7 @@
 /**
  * Plugin Name: UA Admin Menu
  * Description: Просте перетягування пунктів адміністративного меню WordPress та створення власних груп.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Author: UAServer
  * Author URI: https://uaserver.pp.ua/
  * Text Domain: ua-admin-menu
@@ -12,7 +12,7 @@
  */
 if (!defined('ABSPATH')) exit;
 
-define('UAAM_VERSION', '1.0.0');
+define('UAAM_VERSION', '1.0.1');
 define('UAAM_FILE', __FILE__);
 define('UAAM_DIR', plugin_dir_path(__FILE__));
 define('UAAM_SLUG', 'ua-admin-menu');
@@ -74,8 +74,12 @@ function uaam_render_nodes($nodes) {
         $type = isset($node['type']) ? $node['type'] : 'item';
         $label = isset($node['label']) ? $node['label'] : '';
         $id = isset($node['id']) ? $node['id'] : '';
-        echo '<li class="uaam-sort-item" data-type="' . esc_attr($type) . '" data-id="' . esc_attr($id) . '">';
+        $has_children = !empty($node['children']) && is_array($node['children']);
+        echo '<li class="uaam-sort-item' . ($has_children ? ' uaam-collapsed' : '') . '" data-type="' . esc_attr($type) . '" data-id="' . esc_attr($id) . '">';
         echo '<div class="uaam-row">';
+        if ($has_children) {
+            echo '<button type="button" class="uaam-toggle" aria-expanded="false" aria-label="' . esc_attr(uaam_text('Розгорнути підпункти', 'Expand submenu')) . '"><span class="dashicons dashicons-arrow-right-alt2"></span></button>';
+        }
         if ($type === 'group') {
             echo '<span class="dashicons dashicons-category"></span><strong>' . esc_html($label) . '</strong>';
             echo '<button type="button" class="button-link uaam-rename">' . esc_html(uaam_text('Перейменувати', 'Rename')) . '</button>';
@@ -101,33 +105,10 @@ function uaam_admin_menu() {
 add_action('admin_menu', 'uaam_admin_menu', 9999);
 
 
-function uaam_paybox_license_status() {
-    $cfg = get_option('uaam_payment_settings', array());
-    if (empty($cfg['paybox_url']) || empty($cfg['service'])) return null;
-    $email = sanitize_email(wp_get_current_user()->user_email);
-    if (!$email) return null;
-    $cache_key = 'uaam_pb_' . md5($cfg['paybox_url'] . '|' . $cfg['service'] . '|' . $email);
-    $cached = get_transient($cache_key);
-    if (false !== $cached) return $cached;
-    $url = trailingslashit($cfg['paybox_url']) . 'wp-json/upb/v1/license/status';
-    $response = wp_remote_post($url, array(
-        'timeout' => 8,
-        'headers' => array('Accept' => 'application/json'),
-        'body' => array('service' => $cfg['service'], 'email' => $email)
-    ));
-    if (is_wp_error($response)) return array('valid' => false, 'error' => true);
-    $data = json_decode(wp_remote_retrieve_body($response), true);
-    if (!is_array($data) || !array_key_exists('valid', $data)) return array('valid' => false, 'error' => true);
-    $result = array('valid' => (bool) $data['valid'], 'status' => sanitize_text_field($data['status'] ?? ''), 'expires' => sanitize_text_field($data['expires'] ?? ''));
-    set_transient($cache_key, $result, 10 * MINUTE_IN_SECONDS);
-    return $result;
-}
-
 function uaam_settings_page() {
     if (!current_user_can('manage_options')) return;
     $tree = uaam_user_layout();
     if (!$tree) $tree = uaam_get_menu_tree();
-    $pay = get_option('uaam_payment_settings', array());
     ?>
     <div class="wrap uaam-wrap">
       <h1>UA Admin Menu</h1>
@@ -141,50 +122,32 @@ function uaam_settings_page() {
         <ul id="uaam-root" class="uaam-sort-list"><?php uaam_render_nodes($tree); ?></ul>
       </div>
       <hr>
-      <h2><?php echo esc_html(uaam_text('Оплата та інтеграція', 'Payments and integration')); ?></h2>
-      <p><?php echo esc_html(uaam_text('Параметри продукту для підключення через UA Pay Box. Секретні ключі зберігаються в центральному Pay Box, а не в цьому плагіні.', 'Product settings for connection through UA Pay Box. Secret keys are stored centrally in Pay Box, not in this plugin.')); ?></p>
-      <form method="post" action="options.php">
-        <?php settings_fields('uaam_payment_group'); ?>
-        <table class="form-table">
-          <tr><th><label for="uaam-paybox-url">UA Pay Box URL</label></th><td><input type="url" class="regular-text" id="uaam-paybox-url" name="uaam_payment_settings[paybox_url]" value="<?php echo esc_attr($pay['paybox_url'] ?? ''); ?>" placeholder="https://example.com"></td></tr>
-          <tr><th><label for="uaam-service">Pay Box Service ID / slug</label></th><td><input class="regular-text" id="uaam-service" name="uaam_payment_settings[service]" value="<?php echo esc_attr($pay['service'] ?? ''); ?>"></td></tr>
-          <tr><th><label for="uaam-checkout-url"><?php echo esc_html(uaam_text('Посилання Freemius Checkout', 'Freemius Checkout URL')); ?></label></th><td><input type="url" class="regular-text" id="uaam-checkout-url" name="uaam_payment_settings[checkout_url]" value="<?php echo esc_attr($pay['checkout_url'] ?? ''); ?>" placeholder="https://"></td></tr>
-        </table>
-        <?php submit_button(uaam_text('Зберегти параметри оплати', 'Save payment settings')); ?>
-      </form>
-      <?php
-      $license = uaam_paybox_license_status();
-      if (is_array($license)) :
-      ?>
-      <p><strong><?php echo esc_html(uaam_text('Статус ліцензії UA Pay Box:', 'UA Pay Box license status:')); ?></strong>
-      <?php
-      if (!empty($license['error'])) echo esc_html(uaam_text('Не вдалося зв’язатися з Pay Box або отримати відповідь.', 'Could not contact Pay Box or read its response.'));
-      elseif (!empty($license['valid'])) echo esc_html(uaam_text('Активна', 'Active'));
-      else echo esc_html(uaam_text('Неактивна', 'Inactive'));
-      if (!empty($license['status'])) echo ' (' . esc_html($license['status']) . ')';
-      if (!empty($license['expires'])) echo ' — ' . esc_html($license['expires']);
-      ?>
-      </p>
-      <?php endif; ?>
-      <p class="description"><?php echo esc_html(uaam_text('Product ID, Plan ID та секрет Freemius налаштовуються у UA Pay Box. Тут задаються адреса Pay Box, ідентифікатор послуги та Checkout URL.', 'Configure Product ID, Plan ID and Freemius secret in UA Pay Box. Set the Pay Box URL, service identifier and Checkout URL here.')); ?></p>
+      <h2><?php echo esc_html(uaam_text('Оплата через UA Project Manager', 'Payments via UA Project Manager')); ?></h2>
+      <p><?php echo esc_html(uaam_text('Налаштування Freemius та Pay Box знаходяться в UA Project Manager → Оплати: послуги. UA Admin Menu автоматично реєструє там свою послугу.', 'Configure Freemius and Pay Box in UA Project Manager → Payments: Services. UA Admin Menu automatically registers its service there.')); ?></p>
     </div>
     <?php
 }
 
-function uaam_register_settings() {
-    register_setting('uaam_payment_group', 'uaam_payment_settings', array(
-        'type' => 'array',
-        'sanitize_callback' => function($value) {
-            $value = is_array($value) ? $value : array();
-            return array(
-                'paybox_url' => untrailingslashit(esc_url_raw($value['paybox_url'] ?? '')),
-                'service' => sanitize_text_field($value['service'] ?? ''),
-                'checkout_url' => esc_url_raw($value['checkout_url'] ?? '')
-            );
-        }
-    ));
+
+function uaam_register_paybox_service() {
+    $register = '\\UAPM\\PayBox\\upb_register_service';
+    if (function_exists($register)) {
+        call_user_func($register, 'ua-admin-menu', 'UA Admin Menu', array(
+            'service_type' => 'license',
+            'description' => 'PRO license for UA Admin Menu WordPress plugin.',
+            'enabled' => 0
+        ));
+        return;
+    }
+    if (function_exists('upb_register_service')) {
+        upb_register_service('ua-admin-menu', 'UA Admin Menu', array(
+            'service_type' => 'license',
+            'description' => 'PRO license for UA Admin Menu WordPress plugin.',
+            'enabled' => 0
+        ));
+    }
 }
-add_action('admin_init', 'uaam_register_settings');
+add_action('plugins_loaded', 'uaam_register_paybox_service', 30);
 
 function uaam_save_layout() {
     check_ajax_referer('uaam_save_layout', 'nonce');
@@ -241,6 +204,7 @@ function uaam_enqueue_admin($hook) {
       connectWith: '.uaam-sort-list',
       items: '> li',
       handle: '.uaam-row',
+      cancel: '.uaam-toggle, .uaam-rename',
       placeholder: 'uaam-placeholder',
       tolerance: 'pointer',
       forcePlaceholderSize: true,
@@ -261,8 +225,8 @@ function uaam_enqueue_admin($hook) {
     return result;
   }
   function makeGroup(label){
-    var $li=$('<li class="uaam-sort-item" data-type="group" data-id="group-new"></li>');
-    var $row=$('<div class="uaam-row"><span class="dashicons dashicons-category"></span><strong></strong><button type="button" class="button-link uaam-rename">Rename</button><span class="uaam-drag dashicons dashicons-move"></span></div>');
+    var $li=$('<li class="uaam-sort-item uaam-collapsed" data-type="group" data-id="group-new"></li>');
+    var $row=$('<div class="uaam-row"><button type="button" class="uaam-toggle" aria-expanded="false" aria-label="Expand submenu"><span class="dashicons dashicons-arrow-right-alt2"></span></button><span class="dashicons dashicons-category"></span><strong></strong><button type="button" class="button-link uaam-rename">Rename</button><span class="uaam-drag dashicons dashicons-move"></span></div>');
     $row.find('strong').text(label);
     $li.append($row).append('<ul class="uaam-sort-list"></ul>');
     return $li;
@@ -272,6 +236,14 @@ function uaam_enqueue_admin($hook) {
     $('#uaam-add-group').on('click',function(){
       var label=window.prompt(UAAM.strings.group); if(!label) return;
       $('#uaam-root').append(makeGroup(label)); initLists();
+    });
+    $(document).on('click','.uaam-toggle',function(e){
+      e.preventDefault(); e.stopPropagation();
+      var $button=$(this), $item=$button.closest('.uaam-sort-item'), collapsed=$item.hasClass('uaam-collapsed');
+      $item.toggleClass('uaam-collapsed',!collapsed);
+      $button.attr('aria-expanded',collapsed?'true':'false')
+        .attr('aria-label',collapsed?'Collapse submenu':'Expand submenu')
+        .find('.dashicons').toggleClass('dashicons-arrow-right-alt2',!collapsed).toggleClass('dashicons-arrow-down-alt2',collapsed);
     });
     $(document).on('click','.uaam-rename',function(){
       var $s=$(this).siblings('strong'), value=window.prompt(UAAM.strings.group,$s.text());
@@ -287,7 +259,7 @@ function uaam_enqueue_admin($hook) {
 })(jQuery);
 JS;
     wp_add_inline_script('uaam-admin', $js);
-    $css = '.uaam-wrap{max-width:900px}.uaam-toolbar{display:flex;align-items:center;gap:10px;margin:18px 0}.uaam-editor{max-width:760px}.uaam-sort-list{list-style:none;margin:0 0 0 22px;min-height:12px;padding:4px}.uaam-editor>#uaam-root{margin-left:0;background:#fff;border:1px solid #c3c4c7;padding:12px}.uaam-sort-item{margin:5px 0}.uaam-row{display:flex;align-items:center;gap:9px;min-height:38px;padding:5px 10px;background:#f6f7f7;border:1px solid #c3c4c7;border-radius:3px;cursor:move}.uaam-sort-item[data-type=group]>.uaam-row{background:#eaf3fb;border-color:#8cabc5}.uaam-row .uaam-rename{margin-left:auto}.uaam-drag{margin-left:auto;color:#646970}.uaam-sort-item[data-type=group] .uaam-drag{margin-left:0}.uaam-placeholder{height:42px;border:2px dashed #2271b1;background:#f0f6fc;margin:5px 0}.uaam-row .uaam-rename+.uaam-drag{margin-left:0}#uaam-status{font-weight:600}';
+    $css = '.uaam-wrap{max-width:900px}.uaam-toolbar{display:flex;align-items:center;gap:10px;margin:18px 0}.uaam-editor{max-width:760px}.uaam-sort-list{list-style:none;margin:0 0 0 22px;min-height:12px;padding:4px}.uaam-editor>#uaam-root{margin-left:0;background:#fff;border:1px solid #c3c4c7;padding:12px}.uaam-sort-item{margin:5px 0}.uaam-sort-item.uaam-collapsed>.uaam-sort-list{display:none}.uaam-toggle{border:0;background:transparent;padding:0 2px;cursor:pointer;color:#50575e;display:inline-flex;align-items:center}.uaam-toggle .dashicons{font-size:18px;width:18px;height:18px}.uaam-row{display:flex;align-items:center;gap:9px;min-height:38px;padding:5px 10px;background:#f6f7f7;border:1px solid #c3c4c7;border-radius:3px;cursor:move}.uaam-sort-item[data-type=group]>.uaam-row{background:#eaf3fb;border-color:#8cabc5}.uaam-row .uaam-rename{margin-left:auto}.uaam-drag{margin-left:auto;color:#646970}.uaam-sort-item[data-type=group] .uaam-drag{margin-left:0}.uaam-placeholder{height:42px;border:2px dashed #2271b1;background:#f0f6fc;margin:5px 0}.uaam-row .uaam-rename+.uaam-drag{margin-left:0}#uaam-status{font-weight:600}';
     wp_register_style('uaam-admin-style', false, array(), UAAM_VERSION);
     wp_enqueue_style('uaam-admin-style');
     wp_add_inline_style('uaam-admin-style', $css);
