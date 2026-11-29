@@ -234,13 +234,23 @@ function uaam_enqueue_admin($hook) {
       var label=window.prompt(UAAM.strings.group); if(!label) return;
       $('#uaam-root').append(makeGroup(label)); initLists();
     });
-    $(document).on('click','.uaam-toggle',function(e){
-      e.preventDefault(); e.stopPropagation();
-      var $button=$(this), $item=$button.closest('.uaam-sort-item'), collapsed=$item.hasClass('uaam-collapsed');
+    function toggleItem($item){
+      var $button=$item.children('.uaam-row').find('.uaam-toggle').first();
+      if(!$item.children('.uaam-sort-list').children('.uaam-sort-item').length) return;
+      var collapsed=$item.hasClass('uaam-collapsed');
       $item.toggleClass('uaam-collapsed',!collapsed);
-      $button.attr('aria-expanded',collapsed?'true':'false')
-        .attr('aria-label',collapsed?'Collapse submenu':'Expand submenu')
-        .find('.dashicons').toggleClass('dashicons-arrow-right-alt2',!collapsed).toggleClass('dashicons-arrow-down-alt2',collapsed);
+      if($button.length){
+        $button.attr('aria-expanded',collapsed?'true':'false')
+          .attr('aria-label',collapsed?'Collapse submenu':'Expand submenu')
+          .find('.dashicons').toggleClass('dashicons-arrow-right-alt2',!collapsed).toggleClass('dashicons-arrow-down-alt2',collapsed);
+      }
+    }
+    $(document).on('click','.uaam-toggle',function(e){
+      e.preventDefault(); e.stopPropagation(); toggleItem($(this).closest('.uaam-sort-item'));
+    });
+    $(document).on('click','.uaam-row',function(e){
+      if($(e.target).closest('.uaam-toggle,.uaam-rename,.uaam-drag').length) return;
+      toggleItem($(this).closest('.uaam-sort-item'));
     });
     $(document).on('click','.uaam-rename',function(){
       var $s=$(this).siblings('strong'), value=window.prompt(UAAM.strings.group,$s.text());
