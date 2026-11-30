@@ -389,9 +389,9 @@ function uaam_apply_user_layout() {
       var li=this, group=li.classList.contains('uaam-custom-group'), sub=li.querySelector(':scope > ul.wp-submenu');
       var anchor=li.querySelector(':scope > a'), label='';
       if(group) label=(li.querySelector(':scope > a .wp-menu-name')||{}).textContent||'';
-      else if(li.closest('.wp-submenu')) label=anchor?anchor.textContent.trim():'';
+      else if(!li.id) label=anchor?anchor.textContent.trim():'';
       else label=(li.querySelector(':scope > a .wp-menu-name')||{}).textContent||(anchor?anchor.textContent.trim():'');
-      var id=group?(li.getAttribute('data-uaam-group')||'group-new'):(li.closest('.wp-submenu')?(anchor?(anchor.getAttribute('href')||''):''):li.id);
+      var id=group?(li.getAttribute('data-uaam-group')||'group-new'):(li.id || (anchor?(anchor.getAttribute('href')||''):''));
       if(!id) return;
       result.push({id:id,type:group?'group':'item',label:label,children:sub?serializeList(sub):[]});
     });
@@ -410,7 +410,7 @@ function uaam_apply_user_layout() {
       if($(this).data('uaam-sortable')) return;
       $(this).data('uaam-sortable',true).sortable({
         connectWith:'#adminmenu, #adminmenu .wp-submenu',
-        items: function(){return listItems($(this));},
+        items:'> li:not(.wp-menu-separator):not(.wp-submenu-head)',
         handle:'.uaam-live-handle',
         cancel:'.wp-submenu-head',
         tolerance:'pointer',
