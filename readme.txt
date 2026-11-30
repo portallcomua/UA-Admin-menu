@@ -3,13 +3,14 @@ Contributors: uaserver
 Tags: admin menu, dashboard, menu organizer
 Requires at least: 5.8
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPLv2 or later
 
 Organize the WordPress admin sidebar with drag and drop. Create custom headings and move existing menu entries into them. Layout is saved per administrator.
 
 == Features ==
 * Reorder top-level admin menu entries.
+* Optional live drag mode: reorder items directly in the WordPress admin sidebar and save without opening the plugin editor.
 * Move menu entries into collapsible custom headings.
 * Reorder submenu entries; submenu lists are collapsed by default in the editor and expand on click.
 * Automatically registers the `ua-admin-menu` license service in UA Project Manager / UA Pay Box when that integration is active.
@@ -21,7 +22,7 @@ Organize the WordPress admin sidebar with drag and drop. Create custom headings 
 1. Upload the ua-admin-menu folder to /wp-content/plugins/.
 2. Activate UA Admin Menu.
 3. Open Settings > UA Admin Menu.
-4. Drag items and press Save.
+4. Drag items and press Save. To edit directly in the WordPress sidebar, enable the live drag mode in this settings page.
 
 == UA Project Manager / Pay Box integration ==
 When UA Project Manager is active, this plugin registers the license service with slug `ua-admin-menu` through the public `upb_register_service()` API. The service appears in UA Project Manager → Оплати: послуги (Pay Box Services). Configure Freemius Product ID, Plan ID, Checkout URL, API token and Product Secret centrally there. No payment credentials or duplicate payment settings are stored in UA Admin Menu.
