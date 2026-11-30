@@ -2,7 +2,7 @@
 /**
  * Plugin Name: UA Admin Menu
  * Description: Просте перетягування пунктів адміністративного меню WordPress та створення власних груп.
- * Version: 1.0.1
+ * Version: 1.0.2
  * Author: UAServer
  * Author URI: https://uaserver.pp.ua/
  * Text Domain: ua-admin-menu
@@ -12,7 +12,7 @@
  */
 if (!defined('ABSPATH')) exit;
 
-define('UAAM_VERSION', '1.0.1');
+define('UAAM_VERSION', '1.0.2');
 define('UAAM_FILE', __FILE__);
 define('UAAM_DIR', plugin_dir_path(__FILE__));
 define('UAAM_SLUG', 'ua-admin-menu');
@@ -118,6 +118,17 @@ function uaam_settings_page() {
         <button type="button" class="button button-primary" id="uaam-save"><?php echo esc_html(uaam_text('Зберегти', 'Save')); ?></button>
         <span id="uaam-status" role="status"></span>
       </div>
+      <div class="uaam-live-setting">
+        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+          <input type="hidden" name="action" value="uaam_toggle_drag_mode">
+          <?php wp_nonce_field('uaam_toggle_drag_mode'); ?>
+          <?php $drag_mode = (bool) get_user_meta(get_current_user_id(), 'uaam_drag_mode', true); ?>
+          <button type="submit" class="button <?php echo $drag_mode ? 'button-secondary' : 'button-primary'; ?>">
+            <?php echo esc_html($drag_mode ? uaam_text('Вимкнути перетягування в адмінменю', 'Turn off drag mode in admin menu') : uaam_text('Увімкнути перетягування прямо в адмінменю', 'Enable drag mode directly in admin menu')); ?>
+          </button>
+          <p class="description"><?php echo esc_html(uaam_text('Після увімкнення перетягуйте пункти безпосередньо в лівій панелі WordPress. На сторінках адмінки з’явиться панель з кнопками збереження та вимкнення режиму.', 'When enabled, drag items directly in the WordPress sidebar. A small bar with Save and Turn off controls will appear in the admin area.')); ?></p>
+        </form>
+      </div>
       <div class="uaam-editor">
         <ul id="uaam-root" class="uaam-sort-list"><?php uaam_render_nodes($tree); ?></ul>
       </div>
@@ -146,6 +157,16 @@ function uaam_register_paybox_service() {
 }
 add_action('plugins_loaded', 'uaam_register_paybox_service', 30);
 
+function uaam_toggle_drag_mode() {
+    if (!current_user_can('manage_options')) wp_die('Forbidden', 403);
+    check_admin_referer('uaam_toggle_drag_mode');
+    $enabled = (bool) get_user_meta(get_current_user_id(), 'uaam_drag_mode', true);
+    update_user_meta(get_current_user_id(), 'uaam_drag_mode', $enabled ? 0 : 1);
+    wp_safe_redirect(admin_url('options-general.php?page=' . UAAM_SLUG));
+    exit;
+}
+add_action('admin_post_uaam_toggle_drag_mode', 'uaam_toggle_drag_mode');
+
 function uaam_save_layout() {
     check_ajax_referer('uaam_save_layout', 'nonce');
     if (!current_user_can('manage_options')) wp_send_json_error(array('message' => 'forbidden'), 403);
@@ -157,6 +178,13 @@ function uaam_save_layout() {
     wp_send_json_success(array('message' => uaam_text('Збережено', 'Saved')));
 }
 add_action('wp_ajax_uaam_save_layout', 'uaam_save_layout');
+function uaam_set_drag_mode() {
+    check_ajax_referer('uaam_save_layout', 'nonce');
+    if (!current_user_can('manage_options')) wp_send_json_error(array('message' => 'forbidden'), 403);
+    update_user_meta(get_current_user_id(), 'uaam_drag_mode', !empty($_POST['enabled']) ? 1 : 0);
+    wp_send_json_success();
+}
+add_action('wp_ajax_uaam_set_drag_mode', 'uaam_set_drag_mode');
 
 function uaam_sanitize_layout($nodes, $depth) {
     if ($depth > 3 || !is_array($nodes)) return array();
@@ -276,7 +304,8 @@ add_action('admin_enqueue_scripts', 'uaam_enqueue_admin');
 function uaam_apply_user_layout() {
     if (!is_admin() || !is_user_logged_in()) return;
     $layout = uaam_user_layout();
-    if (!$layout) return;
+    $drag_mode = (bool) get_user_meta(get_current_user_id(), 'uaam_drag_mode', true);
+    if (!$layout && !$drag_mode) return;
     $tree = uaam_get_menu_tree();
     $valid = array();
     $walk = function($nodes) use (&$walk, &$valid) {
@@ -287,13 +316,25 @@ function uaam_apply_user_layout() {
     };
     $walk($tree);
     $clean = uaam_filter_layout($layout, $valid);
-    if (!$clean) return;
-    $data = array('layout' => $clean);
-    wp_register_script('uaam-reorder', false, array(), UAAM_VERSION, true);
+    $data = array(
+        'layout' => $clean,
+        'ajax' => admin_url('admin-ajax.php'),
+        'nonce' => wp_create_nonce('uaam_save_layout'),
+        'dragMode' => $drag_mode ? 1 : 0,
+        'strings' => array(
+            'save' => uaam_text('Зберегти меню', 'Save menu'),
+            'saving' => uaam_text('Збереження…', 'Saving…'),
+            'saved' => uaam_text('Меню збережено', 'Menu saved'),
+            'error' => uaam_text('Помилка збереження', 'Could not save menu'),
+            'off' => uaam_text('Вимкнути режим', 'Turn off mode')
+        )
+    );
+    wp_register_script('uaam-reorder', false, array('jquery', 'jquery-ui-sortable'), UAAM_VERSION, true);
     wp_enqueue_script('uaam-reorder');
     wp_add_inline_script('uaam-reorder', 'window.UAAM_REORDER=' . wp_json_encode($data) . ';');
     $js = <<<'JS'
-(function(){
+(function($){
+  var cfg=window.UAAM_REORDER||{};
   function findItem(id){
     var el=document.getElementById(id);
     if(el) return el;
@@ -301,10 +342,10 @@ function uaam_apply_user_layout() {
     for(var i=0;i<all.length;i++){ var href=all[i].getAttribute('href')||''; if(href===id || href.indexOf(id)>=0) return all[i].closest('li'); }
     return null;
   }
-  function render(nodes, target){
-    nodes.forEach(function(node){
+  function render(nodes,target){
+    (nodes||[]).forEach(function(node){
       if(node.type==='group'){
-        var li=document.createElement('li'); li.className='wp-has-submenu uaam-custom-group';
+        var li=document.createElement('li'); li.className='wp-has-submenu uaam-custom-group'; li.setAttribute('data-uaam-group',node.id||'');
         var a=document.createElement('a'); a.href='#'; a.className='wp-has-submenu wp-not-current-submenu';
         var div=document.createElement('div'); div.className='wp-menu-image dashicons-before dashicons-category';
         var span=document.createElement('div'); span.className='wp-menu-name'; span.textContent=node.label;
@@ -320,20 +361,79 @@ function uaam_apply_user_layout() {
       }
     });
   }
-  function apply(){
+  function applyLayout(){
+    if(!cfg.layout||!cfg.layout.length) return;
     var menu=document.getElementById('adminmenu'); if(!menu) return;
-    var original=Array.prototype.slice.call(menu.children);
-    var layout=window.UAAM_REORDER.layout||[];
-    var used={};
-    function mark(nodes){nodes.forEach(function(n){if(n.type==='item')used[n.id]=true;mark(n.children||[]);});}
+    var original=Array.prototype.slice.call(menu.children), layout=cfg.layout, used={};
+    function mark(nodes){(nodes||[]).forEach(function(n){if(n.type==='item')used[n.id]=true;mark(n.children||[]);});}
     mark(layout);
     var root=document.createElement('ul'); root.id='adminmenu';
     render(layout,root);
-    original.forEach(function(li){if(!used[li.id] && !li.classList.contains('wp-menu-separator')) root.appendChild(li);});
+    original.forEach(function(li){if(!used[li.id]&&!li.classList.contains('wp-menu-separator'))root.appendChild(li);});
     menu.parentNode.replaceChild(root,menu);
   }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',apply); else apply();
-})();
+  function listItems($list){
+    return $list.children('li').filter(function(){return !this.classList.contains('wp-menu-separator')&&!this.classList.contains('wp-submenu-head');});
+  }
+  function addHandles(){
+    $('#adminmenu a').each(function(){
+      if(this.closest('.wp-submenu-head')) return;
+      if(!this.querySelector('.uaam-live-handle')){
+        var grip=document.createElement('span'); grip.className='uaam-live-handle dashicons dashicons-move'; grip.setAttribute('title','Drag menu item'); grip.setAttribute('aria-hidden','true'); this.appendChild(grip);
+      }
+    });
+  }
+  function serializeList(list){
+    var result=[];
+    listItems($(list)).each(function(){
+      var li=this, group=li.classList.contains('uaam-custom-group'), sub=li.querySelector(':scope > ul.wp-submenu');
+      var anchor=li.querySelector(':scope > a'), label='';
+      if(group) label=(li.querySelector(':scope > a .wp-menu-name')||{}).textContent||'';
+      else if(li.closest('.wp-submenu')) label=anchor?anchor.textContent.trim():'';
+      else label=(li.querySelector(':scope > a .wp-menu-name')||{}).textContent||(anchor?anchor.textContent.trim():'');
+      var id=group?(li.getAttribute('data-uaam-group')||'group-new'):(li.closest('.wp-submenu')?(anchor?(anchor.getAttribute('href')||''):''):li.id);
+      if(!id) return;
+      result.push({id:id,type:group?'group':'item',label:label,children:sub?serializeList(sub):[]});
+    });
+    return result;
+  }
+  function saveLayout($button){
+    $button.prop('disabled',true).text(cfg.strings.saving);
+    $.post(cfg.ajax,{action:'uaam_save_layout',nonce:cfg.nonce,layout:JSON.stringify(serializeList(document.getElementById('adminmenu')))},function(r){
+      $button.text(r&&r.success?cfg.strings.saved:cfg.strings.error);
+    }).fail(function(){$button.text(cfg.strings.error);}).always(function(){setTimeout(function(){$button.prop('disabled',false).text(cfg.strings.save);},1600);});
+  }
+  function initLiveDrag(){
+    var menu=document.getElementById('adminmenu'); if(!menu||!$.fn.sortable) return;
+    addHandles();
+    $('#adminmenu, #adminmenu .wp-submenu').each(function(){
+      if($(this).data('uaam-sortable')) return;
+      $(this).data('uaam-sortable',true).sortable({
+        connectWith:'#adminmenu, #adminmenu .wp-submenu',
+        items: function(){return listItems($(this));},
+        handle:'.uaam-live-handle',
+        cancel:'.wp-submenu-head',
+        tolerance:'pointer',
+        placeholder:'uaam-live-placeholder',
+        forcePlaceholderSize:true,
+        stop:function(){addHandles();}
+      });
+    });
+    var bar=document.createElement('div'); bar.id='uaam-live-bar';
+    var msg=document.createElement('span'); msg.textContent='UA Admin Menu — '+cfg.strings.save;
+    var save=document.createElement('button'); save.type='button'; save.className='button button-primary'; save.textContent=cfg.strings.save;
+    var off=document.createElement('button'); off.type='button'; off.className='button'; off.textContent=cfg.strings.off;
+    save.addEventListener('click',function(){saveLayout($(save));});
+    off.addEventListener('click',function(){
+      $.post(cfg.ajax,{action:'uaam_set_drag_mode',nonce:cfg.nonce,enabled:0},function(r){if(r&&r.success)window.location.reload();});
+    });
+    bar.appendChild(msg);bar.appendChild(save);bar.appendChild(off);document.body.appendChild(bar);
+    var style=document.createElement('style');
+    style.textContent='#adminmenu .uaam-live-handle{float:right;display:inline-block;cursor:move;opacity:.8;margin:0 5px 0 8px}#adminmenu .wp-submenu .uaam-live-handle{margin-right:8px}#adminmenu .ui-sortable-helper{z-index:999999}#adminmenu .uaam-live-placeholder{height:32px!important;border:1px dashed #72aee6!important;background:#f0f6fc!important}#uaam-live-bar{position:fixed;z-index:999999;bottom:18px;right:22px;background:#1d2327;color:#fff;padding:10px 12px;border-radius:4px;display:flex;gap:10px;align-items:center;box-shadow:0 2px 12px #0004}#uaam-live-bar .button{margin:0}';
+    document.head.appendChild(style);
+  }
+  $(function(){applyLayout();if(cfg.dragMode)initLiveDrag();});
+})(jQuery);
 JS;
     wp_add_inline_script('uaam-reorder', $js);
 }
