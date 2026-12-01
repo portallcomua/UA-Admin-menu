@@ -1,0 +1,56 @@
+const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+
+(async () => {
+  const out = path.resolve('wordpress.org-assets');
+  fs.mkdirSync(out, { recursive: true });
+  const browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+
+  try {
+    await page.goto('http://127.0.0.1:8080/wp-login.php', { waitUntil: 'domcontentloaded' });
+    await page.fill('#user_login', 'admin');
+    await page.fill('#user_pass', 'uaam-screenshot-password');
+    await page.click('#wp-submit');
+    await page.waitForURL('**/wp-admin/**');
+
+    const settings = 'http://127.0.0.1:8080/wp-admin/options-general.php?page=ua-admin-menu';
+    await page.goto(settings, { waitUntil: 'networkidle' });
+    await page.locator('#uaam-root').waitFor();
+    await page.screenshot({ path: path.join(out, 'screenshot-1.png'), fullPage: true });
+
+    const contentGroup = page.locator('#uaam-root > li[data-id="group-content"]');
+    const toggle = contentGroup.locator('> .uaam-row .uaam-toggle');
+    if (await toggle.count()) await toggle.click();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(out, 'screenshot-2.png'), fullPage: true });
+
+    page.once('dialog', dialog => dialog.accept('Quick Links'));
+    await page.click('#uaam-add-group');
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(out, 'screenshot-3.png'), fullPage: true });
+
+    await page.goto(settings, { waitUntil: 'networkidle' });
+    await page.locator('.uaam-live-setting form button').click();
+    await page.waitForLoadState('networkidle');
+    await page.goto('http://127.0.0.1:8080/wp-admin/index.php', { waitUntil: 'networkidle' });
+    await page.locator('#uaam-live-bar').waitFor({ timeout: 10000 });
+    await page.screenshot({ path: path.join(out, 'screenshot-4.png'), fullPage: true });
+
+    const liveGroup = page.locator('#adminmenu .uaam-custom-group > a').first();
+    if (await liveGroup.count()) await liveGroup.click();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(out, 'screenshot-5.png'), fullPage: true });
+
+    await page.goto(settings, { waitUntil: 'networkidle' });
+    await page.locator('.uaam-live-setting form button').click();
+    await page.waitForLoadState('networkidle');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(settings, { waitUntil: 'networkidle' });
+    await page.locator('#uaam-root').waitFor();
+    await page.screenshot({ path: path.join(out, 'screenshot-6.png'), fullPage: true });
+  } finally {
+    await browser.close();
+  }
+})();
