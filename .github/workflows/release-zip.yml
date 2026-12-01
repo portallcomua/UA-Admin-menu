@@ -3,8 +3,6 @@ name: Build WordPress release ZIPs
 on:
   push:
     branches: [main]
-    paths:
-      - ".github/workflows/release-zip.yml"
   release:
     types: [published]
   workflow_dispatch:
@@ -25,21 +23,32 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Select release tag
+      - name: Select or create versioned release
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_TAG: ${{ github.event.release.tag_name }}
+          SOURCE_SHA: ${{ github.sha }}
         run: |
+          set -euo pipefail
           if [ "$EVENT_NAME" = "release" ] && [ -n "$EVENT_TAG" ]; then
             TAG="$EVENT_TAG"
+          elif [ "$EVENT_NAME" = "push" ]; then
+            MAIN_FILE="$(find . -maxdepth 1 -type f -name '*.php' -print -quit)"
+            VERSION="$(sed -nE 's/^\s*\* Version: ([0-9]+\.[0-9]+\.[0-9]+).*$/\1/p' "$MAIN_FILE" | head -n1)"
+            if [ -z "$VERSION" ]; then echo "Plugin version not found." >&2; exit 1; fi
+            TAG="v$VERSION"
+            if ! gh release view "$TAG" >/dev/null 2>&1; then
+              gh release create "$TAG" --target "$SOURCE_SHA" --title "UA Admin Menu $TAG" --notes "Автоматична збірка UA Admin Menu $TAG."
+            fi
           else
-            TAG="$(gh release view --json tagName --jq .tagName)"
-          fi
-          if [ -z "$TAG" ]; then
-            echo "No published GitHub Release found." >&2
-            exit 1
+            MAIN_FILE="$(find . -maxdepth 1 -type f -name '*.php' -print -quit)"
+            VERSION="$(sed -nE 's/^\s*\* Version: ([0-9]+\.[0-9]+\.[0-9]+).*$/\1/p' "$MAIN_FILE" | head -n1)"
+            TAG="v$VERSION"
+            if ! gh release view "$TAG" >/dev/null 2>&1; then
+              gh release create "$TAG" --target "$SOURCE_SHA" --title "UA Admin Menu $TAG" --notes "Автоматична збірка UA Admin Menu $TAG."
+            fi
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "Building packages for release $TAG"
