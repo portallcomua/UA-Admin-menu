@@ -481,7 +481,7 @@ function uaam_enqueue_admin($hook) {
   function remember(){
     if(restoring)return;
     var value=snapshot();
-    if(history[history.length-1]!==value){history.push(value);if(history.length>60)history.shift();future=[];}
+    if(history[history.length-1]!==value){history.push(value);future=[];}
     syncHistoryButtons();
   }
   function buildNode(node){
@@ -794,7 +794,7 @@ function uaam_apply_user_layout() {
   function remember(){
     if(restoring||!liveMenu)return;
     var value=snapshot();
-    if(liveHistory[liveHistory.length-1]!==value){liveHistory.push(value);if(liveHistory.length>60)liveHistory.shift();liveFuture=[];}
+    if(liveHistory[liveHistory.length-1]!==value){liveHistory.push(value);liveFuture=[];}
     syncHistory();
   }
   function destroySortables(){
@@ -852,7 +852,7 @@ function uaam_apply_user_layout() {
     var payload=livePayload();
     $button.prop('disabled',true).text(cfg.strings.saving);
     $.post(cfg.ajax,{action:'uaam_save_layout',nonce:cfg.nonce,role:cfg.role||'',layout:JSON.stringify(payload)},function(r){
-      if(r&&r.success){cfg.layout=payload;$button.text(cfg.strings.saved);remember();}
+      if(r&&r.success){cfg.layout=payload;liveHistory=[snapshot()];liveFuture=[];syncHistory();$button.text(cfg.strings.saved);}
       else $button.text(cfg.strings.error);
     }).fail(function(){$button.text(cfg.strings.error);}).always(function(){setTimeout(function(){$button.prop('disabled',false).text(cfg.strings.save);},1600);});
   }
