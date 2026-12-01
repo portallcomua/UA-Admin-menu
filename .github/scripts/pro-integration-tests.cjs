@@ -124,8 +124,13 @@ function findNode(nodes, id) {
     ]);
     const downloadPath = await download.path();
     const backup = JSON.parse(fs.readFileSync(downloadPath, 'utf8'));
-    const exportedEditor = Object.values(backup.user_hidden || {}).find(item => item.user_login === 'editoruser');
+    const originalEditorKey = Object.keys(backup.user_hidden || {}).find(key => backup.user_hidden[key].user_login === 'editoruser');
+    const exportedEditor = originalEditorKey ? backup.user_hidden[originalEditorKey] : null;
     assert.ok(exportedEditor && exportedEditor.hidden_ids.includes('menu-comments'), 'export identifies hidden users by login/email');
+    const editorId = Number(originalEditorKey.replace('user-', ''));
+    // Simulate a different site's user-ID sequence; import must resolve by login/email.
+    backup.user_hidden['user-99999'] = exportedEditor;
+    delete backup.user_hidden[originalEditorKey];
 
     await admin.page.goto(SETTINGS + '&uaam_edit_role=editor', { waitUntil: 'networkidle' });
     const importForm = admin.page.locator('form').filter({
@@ -135,8 +140,7 @@ function findNode(nodes, id) {
     await importForm.locator('button').click();
     await admin.page.waitForLoadState('networkidle');
     current = await state(admin.page);
-    const editorId = Number(Object.keys(backup.user_hidden).find(key => key.startsWith('user-')).replace('user-', ''));
-    assert.ok(current.user_hidden[editorId] && current.user_hidden[editorId].includes('menu-comments'), 'import restores user visibility using the matching WordPress login');
+    assert.ok(current.user_hidden[editorId] && current.user_hidden[editorId].includes('menu-comments'), 'import restores user visibility by login/email even when the exported numeric ID differs');
 
     // The lock owner can edit; a second administrator cannot save while locked.
     const lockForm = admin.page.locator('form').filter({
