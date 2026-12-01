@@ -208,9 +208,9 @@ add_action('plugins_loaded', 'uaam_register_paybox_service', 30);
  */
 function uaam_register_paybox_project() {
     if (!current_user_can('manage_options') || !class_exists('UAPM_Projects')) return;
-    $project = \\UAPM_Projects::get_by_slug('ua-admin-menu');
+    $project = UAPM_Projects::get_by_slug('ua-admin-menu');
     if (!$project) {
-        $project_id = \\UAPM_Projects::create(array(
+        $project_id = UAPM_Projects::create(array(
             'name' => 'UA Admin Menu',
             'slug' => 'ua-admin-menu',
             'project_key' => 'ua-admin-menu',
@@ -229,7 +229,7 @@ function uaam_register_paybox_project() {
     }
     $map = get_option('uapm_paybox_project_map', array());
     if (empty($map[$project_id])) {
-        $sync = '\\\\UAPM\\\\PayBox\\\\sync_project_to_paybox';
+        $sync = '\\UAPM\\PayBox\\sync_project_to_paybox';
         if (function_exists($sync)) call_user_func($sync, (int) $project_id);
     }
 }
