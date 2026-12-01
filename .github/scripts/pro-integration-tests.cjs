@@ -65,7 +65,7 @@ function findNode(nodes, id) {
       return response.json();
     });
     assert.equal(updater.success, true, 'PRO updater can resolve the latest release');
-    assert.equal(updater.data.version, '1.2.0', 'PRO updater reads the release tag');
+    assert.equal(updater.data.version, '1.2.1', 'PRO updater reads the release tag');
     assert.equal(updater.data.package, 'https://github.com/portallcomua/UA-Admin-menu/releases/latest/download/ua-admin-menu-pro.zip', 'PRO updater uses the permanent PRO ZIP URL');
     assert.deepEqual(updater.data.requests, ['latest', 'asset'], 'PRO updater avoids the rate-limited GitHub REST API');
 
