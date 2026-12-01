@@ -38,6 +38,15 @@ const path = require('path');
     await page.locator('#uaam-live-bar').waitFor({ timeout: 10000 });
     await page.screenshot({ path: path.join(out, 'screenshot-4.png'), fullPage: true });
 
+    page.once('dialog', dialog => dialog.accept('Live Test Group'));
+    await page.locator('#uaam-live-bar button[title="Create group"]').click();
+    const liveTestGroup = page.locator('#adminmenu .uaam-custom-group').filter({ hasText: 'Live Test Group' });
+    await liveTestGroup.waitFor();
+    await page.locator('#uaam-live-undo').click();
+    await page.waitForFunction(() => !Array.from(document.querySelectorAll('#adminmenu .uaam-custom-group')).some(node => node.textContent.includes('Live Test Group')));
+    await page.locator('#uaam-live-redo').click();
+    await liveTestGroup.waitFor();
+
     const liveGroup = page.locator('#adminmenu .uaam-custom-group > a').first();
     if (await liveGroup.count()) await liveGroup.click();
     await page.waitForTimeout(250);
