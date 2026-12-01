@@ -1,0 +1,160 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { chromium } = require('playwright');
+
+const BASE = 'http://127.0.0.1:8080';
+const SETTINGS = BASE + '/wp-admin/options-general.php?page=ua-admin-menu';
+
+async function login(browser, username, password) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const page = await context.newPage();
+  await page.goto(BASE + '/wp-login.php', { waitUntil: 'domcontentloaded' });
+  await page.fill('#user_login', username);
+  await page.fill('#user_pass', password);
+  await page.click('#wp-submit');
+  await page.waitForURL('**/wp-admin/**');
+  return { context, page };
+}
+
+async function state(page) {
+  return page.evaluate(async () => {
+    const response = await fetch(window.UAAM.ajax + '?action=uaam_test_state', { credentials: 'same-origin' });
+    const json = await response.json();
+    if (!json.success) throw new Error('Could not read PRO test state');
+    return json.data;
+  });
+}
+
+function containsLabel(nodes, label) {
+  return (nodes || []).some(node => node.label === label || containsLabel(node.children || [], label));
+}
+
+(async () => {
+  const browser = await chromium.launch({ headless: true });
+  let admin, editor, secondAdmin;
+  try {
+    // Role-based menu layout, per-user visibility and custom links.
+    editor = await login(browser, 'editoruser', 'uaam-test-password');
+    await editor.page.goto(BASE + '/wp-admin/index.php', { waitUntil: 'networkidle' });
+    await editor.page.locator('#adminmenu .uaam-custom-group .wp-menu-name').filter({ hasText: 'Editor Workspace' }).waitFor();
+    assert.equal(await editor.page.locator('#adminmenu a[href*="upload.php"]').count(), 0, 'role rule hides Media for editors');
+    assert.equal(await editor.page.locator('#adminmenu a[href*="edit-comments.php"]').count(), 0, 'user-specific visibility hides Comments');
+    const customLink = editor.page.locator('#adminmenu a[href*="uaam-custom-test-docs"]');
+    await customLink.waitFor();
+    assert.equal(await customLink.getAttribute('target'), '_blank', 'custom link opens in a new tab');
+    await editor.context.close();
+    editor = null;
+
+    // Role editor, Undo/Redo, Save and template actions.
+    admin = await login(browser, 'admin', 'uaam-screenshot-password');
+    await admin.page.goto(SETTINGS + '&uaam_edit_role=editor', { waitUntil: 'networkidle' });
+    await admin.page.locator('#uaam-edit-role').waitFor();
+    assert.equal(await admin.page.locator('#uaam-edit-role').inputValue(), 'editor', 'role editor selector loads the selected role');
+
+    admin.page.once('dialog', dialog => dialog.accept('QA Role Saved'));
+    await admin.page.click('#uaam-add-group');
+    const savedGroup = admin.page.locator('#uaam-root .uaam-item-label').filter({ hasText: 'QA Role Saved' });
+    await savedGroup.waitFor();
+    await admin.page.locator('#uaam-undo').click();
+    assert.equal(await savedGroup.count(), 0, 'Undo removes a newly created group');
+    await admin.page.locator('#uaam-redo').click();
+    await savedGroup.waitFor();
+
+    const saveResponsePromise = admin.page.waitForResponse(response =>
+      response.url().includes('admin-ajax.php') &&
+      (response.request().postData() || '').includes('uaam_save_layout')
+    );
+    await admin.page.click('#uaam-save');
+    const saveResponse = await saveResponsePromise;
+    assert.equal(saveResponse.status(), 200, 'role layout save request completes');
+    const saveJson = await saveResponse.json();
+    assert.equal(saveJson.success, true, 'role layout save succeeds');
+    let current = await state(admin.page);
+    assert.ok(containsLabel(current.role_layouts.editor, 'QA Role Saved'), 'Save writes the role-specific layout');
+
+    // Save a template from the selected role and apply a different template to that role.
+    const saveTemplateForm = admin.page.locator('form').filter({
+      has: admin.page.locator('input[name="action"][value="uaam_pro_save_template"]')
+    });
+    await saveTemplateForm.locator('input[name="template_name"]').fill('Role Layout Snapshot');
+    await saveTemplateForm.locator('button').click();
+    await admin.page.waitForLoadState('networkidle');
+    current = await state(admin.page);
+    assert.ok(Object.values(current.templates).some(item => item.name === 'Role Layout Snapshot'), 'template saves the selected role layout');
+
+    const applyTemplateForm = admin.page.locator('form').filter({
+      has: admin.page.locator('input[name="action"][value="uaam_pro_apply_template"]')
+    });
+    await applyTemplateForm.locator('button').first().click();
+    await admin.page.waitForLoadState('networkidle');
+    current = await state(admin.page);
+    assert.ok(containsLabel(current.role_layouts.editor, 'QA Template'), 'template applies to the selected role, not the personal layout');
+
+    // Export/import must preserve role layouts and map hidden users by login/email, not numeric IDs.
+    const [download] = await Promise.all([
+      admin.page.waitForEvent('download'),
+      admin.page.locator('a[href*="uaam_pro_export"]').click()
+    ]);
+    const downloadPath = await download.path();
+    const backup = JSON.parse(fs.readFileSync(downloadPath, 'utf8'));
+    const exportedEditor = Object.values(backup.user_hidden || {}).find(item => item.user_login === 'editoruser');
+    assert.ok(exportedEditor && exportedEditor.hidden_ids.includes('menu-comments'), 'export identifies hidden users by login/email');
+
+    await admin.page.goto(SETTINGS + '&uaam_edit_role=editor', { waitUntil: 'networkidle' });
+    const importForm = admin.page.locator('form').filter({
+      has: admin.page.locator('input[name="action"][value="uaam_pro_import"]')
+    });
+    await importForm.locator('textarea[name="settings_json"]').fill(JSON.stringify(backup));
+    await importForm.locator('button').click();
+    await admin.page.waitForLoadState('networkidle');
+    current = await state(admin.page);
+    const editorId = Number(Object.keys(backup.user_hidden).find(key => key.startsWith('user-')).replace('user-', ''));
+    assert.ok(current.user_hidden[editorId] && current.user_hidden[editorId].includes('menu-comments'), 'import restores user visibility using the matching WordPress login');
+
+    // The lock owner can edit; a second administrator cannot save while locked.
+    const lockForm = admin.page.locator('form').filter({
+      has: admin.page.locator('input[name="action"][value="uaam_pro_toggle_lock"]')
+    });
+    await lockForm.locator('button').click();
+    await admin.page.waitForLoadState('networkidle');
+    current = await state(admin.page);
+    assert.equal(Number(current.lock.locked), 1, 'menu lock is enabled by its owner');
+
+    secondAdmin = await login(browser, 'secondadmin', 'uaam-test-password');
+    await secondAdmin.page.goto(SETTINGS, { waitUntil: 'networkidle' });
+    await secondAdmin.page.locator('.notice.notice-warning').waitFor();
+    const blockedStatus = await secondAdmin.page.evaluate(async () => {
+      const body = new URLSearchParams();
+      body.set('action', 'uaam_save_layout');
+      body.set('nonce', window.UAAM.nonce);
+      body.set('layout', '[]');
+      const response = await fetch(window.UAAM.ajax, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString()
+      });
+      return response.status;
+    });
+    assert.equal(blockedStatus, 403, 'another administrator cannot save over a locked menu');
+
+    // Release the test lock as its owner.
+    await lockForm.locator('button').click().catch(async () => {
+      await admin.page.goto(SETTINGS, { waitUntil: 'networkidle' });
+      const ownerLockForm = admin.page.locator('form').filter({
+        has: admin.page.locator('input[name="action"][value="uaam_pro_toggle_lock"]')
+      });
+      await ownerLockForm.locator('button').click();
+    });
+    await admin.page.waitForLoadState('networkidle').catch(() => {});
+    current = await state(admin.page);
+    assert.equal(Number(current.lock.locked || 0), 0, 'menu lock can be released by its owner');
+
+    console.log('UA Admin Menu PRO integration tests: OK');
+  } finally {
+    if (editor) await editor.context.close();
+    if (secondAdmin) await secondAdmin.context.close();
+    if (admin) await admin.context.close();
+    await browser.close();
+  }
+})();
