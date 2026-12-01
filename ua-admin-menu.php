@@ -621,6 +621,7 @@ add_action('admin_enqueue_scripts', 'uaam_enqueue_admin');
 function uaam_apply_user_layout() {
     if (!is_admin() || !is_user_logged_in()) return;
     $layout = uaam_user_layout();
+    $active_role_layout = '';
 
     // PRO can define a complete menu tree for each WordPress role.
     // The first matching role in the user's role list wins; otherwise use
@@ -631,6 +632,7 @@ function uaam_apply_user_layout() {
         foreach ((array) $current_user->roles as $role_slug) {
             if (!empty($role_layouts[$role_slug]) && is_array($role_layouts[$role_slug])) {
                 $layout = $role_layouts[$role_slug];
+                $active_role_layout = $role_slug;
                 break;
             }
         }
@@ -652,6 +654,7 @@ function uaam_apply_user_layout() {
         'layout' => $clean,
         'ajax' => admin_url('admin-ajax.php'),
         'nonce' => wp_create_nonce('uaam_save_layout'),
+        'role' => $active_role_layout,
         'dragMode' => $drag_mode ? 1 : 0,
         'strings' => array(
             'save' => uaam_text('Зберегти меню', 'Save menu'),
@@ -848,7 +851,7 @@ function uaam_apply_user_layout() {
   function saveLayout($button){
     var payload=livePayload();
     $button.prop('disabled',true).text(cfg.strings.saving);
-    $.post(cfg.ajax,{action:'uaam_save_layout',nonce:cfg.nonce,layout:JSON.stringify(payload)},function(r){
+    $.post(cfg.ajax,{action:'uaam_save_layout',nonce:cfg.nonce,role:cfg.role||'',layout:JSON.stringify(payload)},function(r){
       if(r&&r.success){cfg.layout=payload;$button.text(cfg.strings.saved);remember();}
       else $button.text(cfg.strings.error);
     }).fail(function(){$button.text(cfg.strings.error);}).always(function(){setTimeout(function(){$button.prop('disabled',false).text(cfg.strings.save);},1600);});
