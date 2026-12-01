@@ -51,6 +51,12 @@ function uaam_merge_layout_with_menu_tree($layout, $menu_tree) {
     };
     $index_source($menu_tree);
 
+    // Drop saved entries whose plugins or capabilities no longer exist.
+    $valid_ids = array_fill_keys(array_keys($source), true);
+    if (function_exists('uaam_filter_layout')) {
+        $layout = uaam_filter_layout($layout, $valid_ids);
+    }
+
     $represented = array();
     $mark = function($nodes) use (&$mark, &$represented) {
         foreach ((array) $nodes as $node) {
