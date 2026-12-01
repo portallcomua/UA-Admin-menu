@@ -53,7 +53,7 @@ const path = require('path');
     await page.screenshot({ path: path.join(out, 'screenshot-5.png'), fullPage: true });
 
     const liveSaveReload = page.waitForNavigation({ waitUntil: 'networkidle' });
-    await page.locator('#uaam-live-bar button[title="Save changes"]').click();
+    await page.locator('#uaam-live-bar button.button-primary').click();
     await liveSaveReload;
     await page.locator('#adminmenu .uaam-custom-group').filter({ hasText: 'Live Test Group' }).waitFor();
 
