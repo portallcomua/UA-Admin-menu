@@ -69,6 +69,25 @@ function findNode(nodes, id) {
     assert.equal(updater.data.package, 'https://github.com/portallcomua/UA-Admin-menu/releases/latest/download/ua-admin-menu-pro.zip', 'PRO updater uses the permanent PRO ZIP URL');
     assert.deepEqual(updater.data.requests, ['latest', 'asset'], 'PRO updater avoids the rate-limited GitHub REST API');
 
+    const userSelect = admin.page.locator('select[name="uaam_user_id"]');
+    const editorUserValue = await userSelect.locator('option').evaluateAll(options => {
+      const option = options.find(item => item.textContent.includes('Editor User'));
+      return option ? option.value : '';
+    });
+    assert.ok(editorUserValue, 'individual-user visibility selector lists the editor account');
+    await Promise.all([
+      admin.page.waitForNavigation({ waitUntil: 'networkidle' }),
+      userSelect.selectOption(editorUserValue)
+    ]);
+    const userHiddenForm = admin.page.locator('form').filter({
+      has: admin.page.locator('input[name="action"][value="uaam_pro_save_user_hidden"]')
+    });
+    await userHiddenForm.locator('input[name="hidden_ids[]"][value="menu-pages"]').check();
+    await userHiddenForm.locator('button').click();
+    await admin.page.waitForLoadState('networkidle');
+    let current = await state(admin.page);
+    assert.ok(current.user_hidden[editorUserValue].includes('menu-comments') && current.user_hidden[editorUserValue].includes('menu-pages'), 'individual-user visibility form saves multiple hidden menu entries');
+
     const addLinkForm = admin.page.locator('form').filter({
       has: admin.page.locator('input[name="action"][value="uaam_pro_add_link"]')
     });
@@ -78,7 +97,7 @@ function findNode(nodes, id) {
     await addLinkForm.locator('input[name="new_tab"]').check();
     await addLinkForm.locator('button').click();
     await admin.page.waitForLoadState('networkidle');
-    let current = await state(admin.page);
+    current = await state(admin.page);
     assert.ok(Object.values(current.custom_links).some(link => link.label === 'QA Added Link' && Number(link.new_tab) === 1), 'custom link form saves URL, icon and new-tab option');
 
     editor = await login(browser, 'editoruser', 'uaam-test-password');
