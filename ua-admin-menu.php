@@ -193,11 +193,11 @@ function uaam_register_paybox_service() {
                 if (($service['payment_mode'] ?? '') !== 'both') { $service['payment_mode'] = 'both'; $changed = true; }
                 if ((int) ($service['privat_konvert_term'] ?? 0) !== 9999) { $service['privat_konvert_term'] = 9999; $changed = true; }
                 if ((int) ($service['days'] ?? 0) !== 9999) { $service['days'] = 9999; $changed = true; }
-                if (class_exists('\\UAPM\\PayBox\\UPB_Settings') && \\UAPM\\PayBox\\UPB_Settings::get('privat_default_url') && empty($service['privat_konvert_enabled'])) {
+                if (class_exists('\\UAPM\\PayBox\\UPB_Settings') && \UAPM\PayBox\UPB_Settings::get('privat_default_url') && empty($service['privat_konvert_enabled'])) {
                     $service['privat_konvert_enabled'] = 1;
                     $changed = true;
                 }
-                if ($changed) \\UAPM\\PayBox\\UPB_Services::save($service_id, $service);
+                if ($changed) \UAPM\PayBox\UPB_Services::save($service_id, $service);
             }
         }
         return;
