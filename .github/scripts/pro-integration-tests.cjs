@@ -188,7 +188,7 @@ function findNode(nodes, id) {
     current = await state(admin.page);
     assert.ok(Object.values(current.templates).some(item => item.name === 'Role Layout Snapshot'), 'template saves the selected role layout');
 
-    const applyTemplateForm = admin.page.locator('form:has(input[name="action"][value="uaam_pro_apply_template"])');
+    const applyTemplateForm = admin.page.locator('form:has(input[name="action"][value="uaam_pro_apply_template"])').first();
     await applyTemplateForm.locator('button').first().click();
     await admin.page.waitForLoadState('networkidle');
     current = await state(admin.page);
