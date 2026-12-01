@@ -374,7 +374,7 @@ add_action('admin_post_uaam_pro_delete_template', 'uaam_pro_delete_template');
 
 function uaam_pro_export() {
     uaam_pro_post_guard('uaam_pro_export');
-    $data = array('version' => UAAM_VERSION, 'layout' => uaam_user_layout(), 'role_rules' => get_option('uaam_pro_role_rules', array()), 'custom_links' => get_option('uaam_pro_custom_links', array()), 'templates' => get_option('uaam_pro_templates', array()), 'user_hidden' => get_option('uaam_pro_user_hidden', array()));
+    $data = array('version' => UAAM_VERSION, 'layout' => uaam_user_layout(), 'role_layouts' => get_option('uaam_pro_role_layouts', array()), 'role_rules' => get_option('uaam_pro_role_rules', array()), 'custom_links' => get_option('uaam_pro_custom_links', array()), 'templates' => get_option('uaam_pro_templates', array()), 'user_hidden' => get_option('uaam_pro_user_hidden', array()));
     nocache_headers();
     header('Content-Type: application/json; charset=utf-8');
     header('Content-Disposition: attachment; filename="ua-admin-menu-settings.json"');
@@ -389,7 +389,7 @@ function uaam_pro_import() {
     $data = json_decode($raw, true);
     if (!is_array($data) || empty($data['layout']) || !is_array($data['layout'])) wp_die(esc_html(uaam_text('Некоректний JSON налаштувань.', 'Invalid settings JSON.')), 400);
     update_user_meta(get_current_user_id(), 'uaam_menu_layout', uaam_sanitize_layout($data['layout'], 0));
-    foreach (array('role_rules' => 'uaam_pro_role_rules', 'custom_links' => 'uaam_pro_custom_links', 'templates' => 'uaam_pro_templates', 'user_hidden' => 'uaam_pro_user_hidden') as $key => $option) {
+    foreach (array('role_layouts' => 'uaam_pro_role_layouts', 'role_rules' => 'uaam_pro_role_rules', 'custom_links' => 'uaam_pro_custom_links', 'templates' => 'uaam_pro_templates', 'user_hidden' => 'uaam_pro_user_hidden') as $key => $option) {
         if (isset($data[$key]) && is_array($data[$key])) update_option($option, $data[$key], false);
     }
     uaam_pro_redirect();
