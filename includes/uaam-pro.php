@@ -22,6 +22,8 @@ function uaam_pro_is_active() {
     $is_local = in_array($host, array('localhost', '127.0.0.1', '::1'), true)
         || (bool) preg_match('/\\.(local|test)$/', $host);
     if (!$is_local || !$id) return false;
+    $class = '\\UAPM\\PayBox\\UPB_Freemius';
+    if (class_exists($class) && call_user_func(array($class, 'get_domain_license'), $id, 'uaserver.pp.ua')) return true;
 
     $user = wp_get_current_user();
     if (!$user || !is_email($user->user_email)) return false;
