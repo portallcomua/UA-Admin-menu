@@ -196,5 +196,5 @@ jobs:
           fi
           git commit -m "Add generated WordPress.org listing assets [skip ci]"
           git fetch origin "$TARGET_BRANCH"
-          git rebase "origin/$TARGET_BRANCH"
+          git rebase FETCH_HEAD
           git push origin "HEAD:$TARGET_BRANCH"
