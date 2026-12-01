@@ -14,14 +14,16 @@ def remove_block(pattern, label):
         raise SystemExit("Could not safely remove " + label + " from WordPress.org build")
     source = updated
 
-remove_block(
-    r"^// Paid features are isolated from the WordPress.org Free build\\.\\s*\\nif \\(is_readable\\(UAAM_DIR \\. .includes/uaam-pro.php.\\)\\) \\{.*?^\\}\\s*\\n",
-    "PRO module loader",
-)
-source = re.sub(r"(?m)^\\s*<\\?php if \\(function_exists\\(.uaam_pro_render_tools.\\)\\) uaam_pro_render_tools\\(\\); \\?>\\s*\\n", "", source)
-remove_block(
-    r"^    if \\(function_exists\\(.uaam_pro_can_edit_layout.\\).*?^    \\}\\s*\\n",
-    "PRO menu lock check",
+source = source.replace("""// Paid features are isolated from the WordPress.org Free build.
+if (is_readable(UAAM_DIR . 'includes/uaam-pro.php')) {
+    require_once UAAM_DIR . 'includes/uaam-pro.php';
+}
+""", "")
+source = source.replace("      <?php if (function_exists('uaam_pro_render_tools')) uaam_pro_render_tools(); ?>\\n", "")
+source = re.sub(
+    r"(?ms)^    if \(function_exists\('uaam_pro_can_edit_layout'\).*?^    \}\\n",
+    "",
+    source,
 )
 remove_block(
     r"^function uaam_register_paybox_service\(\) \{.*?^add_action\('plugins_loaded', 'uaam_register_paybox_service', 30\);\s*",
