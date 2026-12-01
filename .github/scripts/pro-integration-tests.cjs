@@ -29,6 +29,15 @@ function containsLabel(nodes, label) {
   return (nodes || []).some(node => node.label === label || containsLabel(node.children || [], label));
 }
 
+function findNode(nodes, id) {
+  for (const node of nodes || []) {
+    if (node.id === id) return node;
+    const found = findNode(node.children || [], id);
+    if (found) return found;
+  }
+  return null;
+}
+
 (async () => {
   const browser = await chromium.launch({ headless: true });
   let admin, editor, secondAdmin;
@@ -87,6 +96,8 @@ function containsLabel(nodes, label) {
     assert.equal(saveJson.success, true, 'role layout save succeeds');
     let current = await state(admin.page);
     assert.ok(containsLabel(current.role_layouts.editor, 'QA Role Saved'), 'Save writes the role-specific layout');
+    const postsNode = findNode(current.role_layouts.editor, 'menu-posts');
+    assert.ok(postsNode && (postsNode.children || []).some(node => node.id === 'menu-dashboard'), 'a menu item without its own submenu can be nested under another item');
 
     // Save a template from the selected role and apply a different template to that role.
     const saveTemplateForm = admin.page.locator('form').filter({
