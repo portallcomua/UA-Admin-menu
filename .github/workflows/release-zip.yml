@@ -34,6 +34,18 @@ jobs:
           set -euo pipefail
           php -l ua-admin-menu.php
           python3 -m py_compile .github/scripts/build-wordpress-org.py
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          source = Path("ua-admin-menu.php").read_text(encoding="utf-8")
+          blocks = re.findall(r"\$js = <<<'JS'\n(.*?)\nJS;", source, flags=re.S)
+          if len(blocks) != 2:
+              raise SystemExit(f"Expected 2 inline JavaScript blocks, found {len(blocks)}")
+          for index, block in enumerate(blocks):
+              Path(f"/tmp/uaam-inline-{index}.js").write_text(block, encoding="utf-8")
+          PY
+          node --check /tmp/uaam-inline-0.js
+          node --check /tmp/uaam-inline-1.js
 
       - name: Select or create versioned release
         id: release
