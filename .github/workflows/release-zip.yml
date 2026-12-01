@@ -41,6 +41,10 @@ jobs:
             TAG="v$VERSION"
             if ! gh release view "$TAG" >/dev/null 2>&1; then
               gh release create "$TAG" --target "$SOURCE_SHA" --title "UA Admin Menu $TAG" --notes "Автоматична збірка UA Admin Menu $TAG."
+            else
+              # Keep the version tag aligned with the latest commit carrying this version.
+              git tag -f "$TAG" "$SOURCE_SHA"
+              git push origin "refs/tags/$TAG" --force
             fi
           else
             MAIN_FILE="$(find . -maxdepth 1 -type f -name '*.php' -print -quit)"
