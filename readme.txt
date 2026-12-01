@@ -3,7 +3,7 @@ Contributors: uaserver
 Tags: admin menu, dashboard, menu organizer
 Requires at least: 5.8
 Requires PHP: 7.4
-Stable tag: 1.0.3
+Stable tag: 1.1.0
 License: GPLv2 or later
 
 Organize the WordPress admin sidebar with drag and drop. Create custom headings and move existing menu entries into them. Layout is saved per administrator.
