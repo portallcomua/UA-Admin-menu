@@ -28,7 +28,7 @@ namespace {
         if ('https://github.com/portallcomua/UA-Admin-menu/releases/latest' === $url) {
             $GLOBALS['uaam_test_http_log'][] = 'latest';
             return array(
-                'headers' => array('location' => 'https://github.com/portallcomua/UA-Admin-menu/releases/tag/v1.2.0'),
+                'headers' => array('location' => 'https://github.com/portallcomua/UA-Admin-menu/releases/tag/v1.2.1'),
                 'body' => '',
                 'response' => array('code' => 302),
             );
