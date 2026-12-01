@@ -84,18 +84,14 @@ function findNode(nodes, id) {
       admin.page.waitForNavigation({ waitUntil: 'networkidle' }),
       userSelect.selectOption(editorUserValue)
     ]);
-    const userHiddenForm = admin.page.locator('form').filter({
-      has: admin.page.locator('input[name="action"][value="uaam_pro_save_user_hidden"]')
-    });
+    const userHiddenForm = admin.page.locator('form:has(input[name="action"][value="uaam_pro_save_user_hidden"])');
     await userHiddenForm.locator('input[name="hidden_ids[]"][value="menu-pages"]').check();
     await userHiddenForm.locator('button').click();
     await admin.page.waitForLoadState('networkidle');
     let current = await state(admin.page);
     assert.ok(current.user_hidden[editorUserValue].includes('menu-comments') && current.user_hidden[editorUserValue].includes('menu-pages'), 'individual-user visibility form saves multiple hidden menu entries');
 
-    const addLinkForm = admin.page.locator('form').filter({
-      has: admin.page.locator('input[name="action"][value="uaam_pro_add_link"]')
-    });
+    const addLinkForm = admin.page.locator('form:has(input[name="action"][value="uaam_pro_add_link"])');
     await addLinkForm.locator('input[name="label"]').fill('QA Added Link');
     await addLinkForm.locator('input[name="url"]').fill('https://example.com/qa');
     await addLinkForm.locator('input[name="icon"]').fill('dashicons-admin-links');
@@ -185,18 +181,14 @@ function findNode(nodes, id) {
     editor = null;
 
     // Save a template from the selected role and apply a different template to that role.
-    const saveTemplateForm = admin.page.locator('form').filter({
-      has: admin.page.locator('input[name="action"][value="uaam_pro_save_template"]')
-    });
+    const saveTemplateForm = admin.page.locator('form:has(input[name="action"][value="uaam_pro_save_template"])');
     await saveTemplateForm.locator('input[name="template_name"]').fill('Role Layout Snapshot');
     await saveTemplateForm.locator('button').click();
     await admin.page.waitForLoadState('networkidle');
     current = await state(admin.page);
     assert.ok(Object.values(current.templates).some(item => item.name === 'Role Layout Snapshot'), 'template saves the selected role layout');
 
-    const applyTemplateForm = admin.page.locator('form').filter({
-      has: admin.page.locator('input[name="action"][value="uaam_pro_apply_template"]')
-    });
+    const applyTemplateForm = admin.page.locator('form:has(input[name="action"][value="uaam_pro_apply_template"])');
     await applyTemplateForm.locator('button').first().click();
     await admin.page.waitForLoadState('networkidle');
     current = await state(admin.page);
@@ -218,9 +210,7 @@ function findNode(nodes, id) {
     delete backup.user_hidden[originalEditorKey];
 
     await admin.page.goto(SETTINGS + '&uaam_edit_role=editor', { waitUntil: 'networkidle' });
-    const importForm = admin.page.locator('form').filter({
-      has: admin.page.locator('input[name="action"][value="uaam_pro_import"]')
-    });
+    const importForm = admin.page.locator('form:has(input[name="action"][value="uaam_pro_import"])');
     await importForm.locator('textarea[name="settings_json"]').fill(JSON.stringify(backup));
     await importForm.locator('button').click();
     await admin.page.waitForLoadState('networkidle');
@@ -228,9 +218,7 @@ function findNode(nodes, id) {
     assert.ok(current.user_hidden[editorId] && current.user_hidden[editorId].includes('menu-comments'), 'import restores user visibility by login/email even when the exported numeric ID differs');
 
     // The lock owner can edit; a second administrator cannot save while locked.
-    const lockForm = admin.page.locator('form').filter({
-      has: admin.page.locator('input[name="action"][value="uaam_pro_toggle_lock"]')
-    });
+    const lockForm = admin.page.locator('form:has(input[name="action"][value="uaam_pro_toggle_lock"])');
     await lockForm.locator('button').click();
     await admin.page.waitForLoadState('networkidle');
     current = await state(admin.page);
@@ -253,9 +241,7 @@ function findNode(nodes, id) {
       return response.status;
     });
     assert.equal(blockedStatus, 403, 'another administrator cannot save over a locked menu');
-    const lockedImportForm = secondAdmin.page.locator('form').filter({
-      has: secondAdmin.page.locator('input[name="action"][value="uaam_pro_import"]')
-    });
+    const lockedImportForm = secondAdmin.page.locator('form:has(input[name="action"][value="uaam_pro_import"])');
     const blockedImportStatus = await lockedImportForm.evaluate(async form => {
       const body = new FormData(form);
       body.set('settings_json', JSON.stringify({ layout: [] }));
@@ -266,9 +252,7 @@ function findNode(nodes, id) {
 
     // Release the test lock as its owner.
     await admin.page.goto(SETTINGS, { waitUntil: 'networkidle' });
-    const ownerLockForm = admin.page.locator('form').filter({
-      has: admin.page.locator('input[name="action"][value="uaam_pro_toggle_lock"]')
-    });
+    const ownerLockForm = admin.page.locator('form:has(input[name="action"][value="uaam_pro_toggle_lock"])');
     await ownerLockForm.locator('button').click();
     await admin.page.waitForLoadState('networkidle');
     current = await state(admin.page);
