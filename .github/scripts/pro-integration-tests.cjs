@@ -116,9 +116,14 @@ function findNode(nodes, id) {
     await admin.page.click('#uaam-add-group');
     const savedGroup = admin.page.locator('#uaam-root .uaam-item-label').filter({ hasText: 'QA Role Saved' });
     await savedGroup.waitFor();
+    const savedGroupItem = admin.page.locator('#uaam-root li.uaam-sort-item[data-type="group"]').filter({ hasText: 'QA Role Saved' });
+    await savedGroupItem.locator('.uaam-delete').click();
+    assert.equal(await savedGroup.count(), 0, 'Delete removes the selected group');
     await admin.page.locator('#uaam-undo').click();
-    assert.equal(await savedGroup.count(), 0, 'Undo removes a newly created group');
+    await savedGroup.waitFor();
     await admin.page.locator('#uaam-redo').click();
+    assert.equal(await savedGroup.count(), 0, 'Redo repeats the group deletion');
+    await admin.page.locator('#uaam-undo').click();
     await savedGroup.waitFor();
 
     // Move an item into a group, then into another item's submenu even though
