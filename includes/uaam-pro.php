@@ -364,16 +364,14 @@ function uaam_pro_apply_template() {
     if (function_exists('uaam_pro_can_edit_layout') && !uaam_pro_can_edit_layout()) wp_die(esc_html(uaam_text('Структуру меню заблоковано іншим адміністратором.', 'The menu structure is locked by another administrator.')), 403);
     if (isset($templates[$key]['layout']) && is_array($templates[$key]['layout'])) {
         $layout = uaam_sanitize_layout($templates[$key]['layout'], 0);
-        update_user_meta(get_current_user_id(), 'uaam_menu_layout', $layout);
-        // If the current user's role already has a dedicated layout, keep
-        // the visible role-specific menu in sync with the applied template.
-        $role_layouts = get_option('uaam_pro_role_layouts', array());
-        foreach ((array) wp_get_current_user()->roles as $role_slug) {
-            if (isset($role_layouts[$role_slug])) {
-                $role_layouts[$role_slug] = $layout;
-                update_option('uaam_pro_role_layouts', $role_layouts, false);
-                break;
-            }
+        $role = sanitize_key(wp_unslash($_POST['role'] ?? ''));
+        $roles = uaam_pro_roles();
+        if ($role !== '' && isset($roles[$role])) {
+            $role_layouts = get_option('uaam_pro_role_layouts', array());
+            $role_layouts[$role] = $layout;
+            update_option('uaam_pro_role_layouts', $role_layouts, false);
+        } else {
+            update_user_meta(get_current_user_id(), 'uaam_menu_layout', $layout);
         }
     }
     uaam_pro_redirect();
