@@ -174,8 +174,8 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           source = Path("ua-admin-menu.php").read_text(encoding="utf-8")
-          parts = source.split("$js = <<<'JS'\\n")[1:]
-          blocks = [part.split("\\nJS;", 1)[0] for part in parts if "\\nJS;" in part]
+          parts = source.split("$js = <<<'JS'\n")[1:]
+          blocks = [part.split("\nJS;", 1)[0] for part in parts if "\nJS;" in part]
           if not blocks:
               raise SystemExit("No inline JavaScript blocks found")
           for index, block in enumerate(blocks, 1):
