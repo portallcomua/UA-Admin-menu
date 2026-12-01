@@ -9,6 +9,8 @@ function add_action() {}
 function add_filter() {}
 function determine_locale() { return 'uk'; }
 function sanitize_text_field($value) { return trim(strip_tags((string) $value)); }
+function wp_check_invalid_utf8($value, $strip = false) { return (string) $value; }
+function wp_strip_all_tags($value) { return strip_tags((string) $value); }
 function sanitize_html_class($value) { return preg_replace('/[^A-Za-z0-9_-]/', '', (string) $value); }
 function wp_generate_uuid4() { return 'test-uuid'; }
 function get_user_meta() { return array(); }
@@ -59,5 +61,10 @@ $hidden = array(
 $hidden_merged = uaam_merge_layout_with_menu_tree($hidden, $current);
 uaam_test_assert(!empty($hidden_merged[0]['hidden']), 'hidden state survives menu-tree merge');
 uaam_test_assert($hidden_merged[1]['id'] === 'menu-settings', 'hidden items do not cause unrelated items to disappear');
+
+$encoded = uaam_sanitize_layout(array(
+    array('id' => 'admin.php?page=plugin%2Fsettings&tab=main', 'type' => 'item', 'label' => 'Plugin Settings', 'children' => array())
+), 0);
+uaam_test_assert($encoded[0]['id'] === 'admin.php?page=plugin%2Fsettings&tab=main', 'percent-encoded menu slugs survive layout sanitization');
 
 echo "UA Admin Menu layout tests: OK" . PHP_EOL;
