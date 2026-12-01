@@ -31,6 +31,71 @@ function uaam_user_layout() {
     return is_array($layout) ? $layout : array();
 }
 
+/**
+ * Merge the saved arrangement with the current WordPress menu tree.
+ *
+ * This keeps newly installed plugins and newly registered submenu pages
+ * available in the editor without discarding the administrator's custom
+ * groups, order, hidden flags, or manually nested entries.
+ */
+function uaam_merge_layout_with_menu_tree($layout, $menu_tree) {
+    $source = array();
+    $index_source = function($nodes) use (&$index_source, &$source) {
+        foreach ((array) $nodes as $node) {
+            if (!is_array($node)) continue;
+            if (($node['type'] ?? 'item') === 'item' && !empty($node['id'])) {
+                $source[(string) $node['id']] = $node;
+            }
+            if (!empty($node['children'])) $index_source($node['children']);
+        }
+    };
+    $index_source($menu_tree);
+
+    $represented = array();
+    $mark = function($nodes) use (&$mark, &$represented) {
+        foreach ((array) $nodes as $node) {
+            if (!is_array($node)) continue;
+            if (($node['type'] ?? 'item') === 'item' && !empty($node['id'])) {
+                $represented[(string) $node['id']] = true;
+            }
+            if (!empty($node['children'])) $mark($node['children']);
+        }
+    };
+    $mark($layout);
+
+    $merge = function($nodes) use (&$merge, &$source, &$represented) {
+        $out = array();
+        foreach ((array) $nodes as $node) {
+            if (!is_array($node)) continue;
+            $type = (($node['type'] ?? 'item') === 'group') ? 'group' : 'item';
+            $id = (string) ($node['id'] ?? '');
+            $children = $merge($node['children'] ?? array());
+            if ($type === 'item' && isset($source[$id])) {
+                $node['label'] = (string) ($source[$id]['label'] ?? ($node['label'] ?? ''));
+                foreach ((array) ($source[$id]['children'] ?? array()) as $source_child) {
+                    $child_id = (string) ($source_child['id'] ?? '');
+                    if ($child_id === '' || isset($represented[$child_id])) continue;
+                    $represented[$child_id] = true;
+                    $children = array_merge($children, $merge(array($source_child)));
+                }
+            }
+            $node['type'] = $type;
+            $node['children'] = $children;
+            $out[] = $node;
+        }
+        return $out;
+    };
+
+    $result = $merge($layout);
+    foreach ((array) $menu_tree as $node) {
+        $id = (string) ($node['id'] ?? '');
+        if ($id === '' || isset($represented[$id])) continue;
+        $represented[$id] = true;
+        $result = array_merge($result, $merge(array($node)));
+    }
+    return uaam_sanitize_layout($result, 0);
+}
+
 function uaam_get_menu_tree() {
     global $menu, $submenu;
     $tree = array();
@@ -116,8 +181,7 @@ add_action('admin_menu', 'uaam_admin_menu', 9999);
 
 function uaam_settings_page() {
     if (!current_user_can('manage_options')) return;
-    $tree = uaam_user_layout();
-    if (!$tree) $tree = uaam_get_menu_tree();
+    $tree = uaam_merge_layout_with_menu_tree(uaam_user_layout(), uaam_get_menu_tree());
     ?>
     <div class="wrap uaam-wrap">
       <h1>UA Admin Menu</h1>
