@@ -380,10 +380,13 @@ add_action('admin_post_uaam_toggle_drag_mode', 'uaam_toggle_drag_mode');
 function uaam_save_layout() {
     check_ajax_referer('uaam_save_layout', 'nonce');
     if (!current_user_can('manage_options')) wp_send_json_error(array('message' => 'forbidden'), 403);
-    if (!isset($_POST['layout']) || !is_string($_POST['layout'])) {
+    if (!isset($_POST['layout'])) {
         wp_send_json_error(array('message' => 'invalid_layout'), 400);
     }
     $raw_input = wp_unslash($_POST['layout']);
+    if (!is_string($raw_input)) {
+        wp_send_json_error(array('message' => 'invalid_layout'), 400);
+    }
     $percent_token = 'UAAM_PERCENT_TOKEN_7F1A9C3D';
     $raw = sanitize_textarea_field(str_replace('%', $percent_token, $raw_input));
     $raw = str_replace($percent_token, '%', $raw);
