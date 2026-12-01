@@ -2,7 +2,7 @@
 /**
  * Plugin Name: UA Admin Menu
  * Description: Просте перетягування пунктів адміністративного меню WordPress та створення власних груп.
- * Version: 1.1.1
+ * Version: 1.1.2
  * Author: UAServer
  * Author URI: https://uaserver.pp.ua/
  * Text Domain: ua-admin-menu
@@ -12,7 +12,7 @@
  */
 if (!defined('ABSPATH')) exit;
 
-define('UAAM_VERSION', '1.1.1');
+define('UAAM_VERSION', '1.1.2');
 define('UAAM_FILE', __FILE__);
 define('UAAM_DIR', plugin_dir_path(__FILE__));
 define('UAAM_SLUG', 'ua-admin-menu');
@@ -562,7 +562,21 @@ function uaam_apply_user_layout() {
         render(node.children||[],ul);
       } else {
         var item=findItem(node.id);
-        if(item){ target.appendChild(item); var sub=item.querySelector(':scope > ul.wp-submenu'); if(sub && node.children) render(node.children,sub); }
+        if(item){
+          target.appendChild(item);
+          var sub=item.querySelector(':scope > ul.wp-submenu');
+          if(node.children && node.children.length){
+            if(!sub){
+              sub=document.createElement('ul');sub.className='wp-submenu wp-submenu-wrap';
+              var head=document.createElement('li');head.className='wp-submenu-head';
+              var title=item.querySelector(':scope > a .wp-menu-name')||item.querySelector(':scope > a');
+              head.textContent=title?title.textContent.trim():'';
+              sub.appendChild(head);item.appendChild(sub);item.classList.add('wp-has-submenu');
+              var anchor=item.querySelector(':scope > a');if(anchor)anchor.classList.add('wp-has-submenu');
+            }
+            render(node.children,sub);
+          }
+        }
       }
     });
   }
@@ -608,8 +622,29 @@ function uaam_apply_user_layout() {
       $button.text(r&&r.success?cfg.strings.saved:cfg.strings.error);
     }).fail(function(){$button.text(cfg.strings.error);}).always(function(){setTimeout(function(){$button.prop('disabled',false).text(cfg.strings.save);},1600);});
   }
+  function ensureDropLists(){
+    $('#adminmenu li').each(function(){
+      var li=this;
+      if(li.classList.contains('wp-menu-separator')||li.classList.contains('wp-submenu-head')||li.classList.contains('uaam-custom-group'))return;
+      if(li.querySelector(':scope > ul.wp-submenu'))return;
+      var anchor=li.querySelector(':scope > a');if(!anchor)return;
+      var ul=document.createElement('ul');ul.className='wp-submenu wp-submenu-wrap uaam-drop-target';
+      var head=document.createElement('li');head.className='wp-submenu-head';head.textContent=anchor.textContent.trim();
+      ul.appendChild(head);li.appendChild(ul);
+    });
+  }
+  function finalizeDropLists(){
+    $('#adminmenu ul.uaam-drop-target').each(function(){
+      if(listItems($(this)).length){
+        this.classList.remove('uaam-drop-target');
+        var parent=this.parentNode;if(parent&&parent.tagName==='LI')parent.classList.add('wp-has-submenu');
+        var anchor=parent&&parent.querySelector(':scope > a');if(anchor)anchor.classList.add('wp-has-submenu');
+      }
+    });
+  }
   function initLiveDrag(){
     var menu=document.getElementById('adminmenu'); if(!menu||!$.fn.sortable) return;
+    ensureDropLists();
     addHandles();
     $('#adminmenu, #adminmenu .wp-submenu').each(function(){
       if($(this).data('uaam-sortable')) return;
@@ -621,7 +656,8 @@ function uaam_apply_user_layout() {
         tolerance:'pointer',
         placeholder:'uaam-live-placeholder',
         forcePlaceholderSize:true,
-        stop:function(){addHandles();}
+        start:function(){$('body').addClass('uaam-dragging');},
+        stop:function(){$('body').removeClass('uaam-dragging');finalizeDropLists();addHandles();}
       });
     });
     var bar=document.createElement('div'); bar.id='uaam-live-bar';
@@ -634,7 +670,7 @@ function uaam_apply_user_layout() {
     });
     bar.appendChild(msg);bar.appendChild(save);bar.appendChild(off);document.body.appendChild(bar);
     var style=document.createElement('style');
-    style.textContent='#adminmenu .uaam-live-handle{float:right;display:inline-block;cursor:move;opacity:.8;margin:0 5px 0 8px}#adminmenu .wp-submenu .uaam-live-handle{margin-right:8px}#adminmenu .ui-sortable-helper{z-index:999999}#adminmenu .uaam-live-placeholder{height:32px!important;border:1px dashed #72aee6!important;background:#f0f6fc!important}#uaam-live-bar{position:fixed;z-index:999999;bottom:18px;right:22px;background:#1d2327;color:#fff;padding:10px 12px;border-radius:4px;display:flex;gap:10px;align-items:center;box-shadow:0 2px 12px #0004}#uaam-live-bar .button{margin:0}';
+    style.textContent='body.uaam-dragging #adminmenu ul.uaam-drop-target{display:block!important;min-height:36px!important;border:1px dashed #72aee6!important;background:#f0f6fc!important}#adminmenu .uaam-live-handle{float:right;display:inline-block;cursor:move;opacity:.8;margin:0 5px 0 8px}#adminmenu .wp-submenu .uaam-live-handle{margin-right:8px}#adminmenu .ui-sortable-helper{z-index:999999}#adminmenu .uaam-live-placeholder{height:32px!important;border:1px dashed #72aee6!important;background:#f0f6fc!important}#uaam-live-bar{position:fixed;z-index:999999;bottom:18px;right:22px;background:#1d2327;color:#fff;padding:10px 12px;border-radius:4px;display:flex;gap:10px;align-items:center;box-shadow:0 2px 12px #0004}#uaam-live-bar .button{margin:0}';
     document.head.appendChild(style);
   }
   $(function(){applyLayout();if(cfg.dragMode)initLiveDrag();});
