@@ -437,6 +437,7 @@ add_action('admin_post_uaam_pro_export', 'uaam_pro_export');
 
 function uaam_pro_import() {
     uaam_pro_post_guard('uaam_pro_import');
+    uaam_pro_require_unlocked_layout();
     $raw = isset($_POST['settings_json']) ? sanitize_textarea_field(wp_unslash($_POST['settings_json'])) : '';
     if (strlen($raw) > 1048576) wp_die(esc_html(uaam_text('Файл налаштувань завеликий.', 'Settings file is too large.')), 413);
     $data = json_decode($raw, true);
