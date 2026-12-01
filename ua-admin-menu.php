@@ -380,7 +380,10 @@ add_action('admin_post_uaam_toggle_drag_mode', 'uaam_toggle_drag_mode');
 function uaam_save_layout() {
     check_ajax_referer('uaam_save_layout', 'nonce');
     if (!current_user_can('manage_options')) wp_send_json_error(array('message' => 'forbidden'), 403);
-    $raw = isset($_POST['layout']) ? sanitize_textarea_field(wp_unslash($_POST['layout'])) : '';
+    $raw_input = $_POST['layout'] ?? '';
+    if (!is_string($raw_input)) wp_send_json_error(array('message' => 'invalid_layout'), 400);
+    // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON is decoded and every menu field is sanitized by uaam_sanitize_layout().
+    $raw = wp_check_invalid_utf8(wp_unslash($raw_input), true);
     if (strlen($raw) > 131072) wp_send_json_error(array('message' => 'layout_too_large'), 413);
     $layout = json_decode($raw, true);
     if (!is_array($layout)) wp_send_json_error(array('message' => 'invalid_layout'), 400);
