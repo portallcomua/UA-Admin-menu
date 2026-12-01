@@ -17,7 +17,7 @@ if (empty($hidden[$editor->ID]) || !in_array('menu-comments', $hidden[$editor->I
 $links = get_option('uaam_pro_custom_links', array());
 if (empty($links['test-docs']['new_tab'])) throw new RuntimeException('Custom link new-tab setting was lost.');
 $rules = get_option('uaam_pro_role_rules', array());
-if (empty($rules['menu-media']['roles']) || !in_array('editor', $rules['menu-media']['roles'], true)) {
+if (empty($rules['menu-media']['roles']) || !in_array('administrator', $rules['menu-media']['roles'], true)) {
     throw new RuntimeException('Role-based menu access rule was lost.');
 }
 $lock = get_option('uaam_pro_menu_lock', array());
