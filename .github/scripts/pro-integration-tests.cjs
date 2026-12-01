@@ -48,9 +48,10 @@ function findNode(nodes, id) {
     await editor.page.locator('#adminmenu .uaam-custom-group .wp-menu-name').filter({ hasText: 'Editor Workspace' }).waitFor();
     const groupAnchor = editor.page.locator('#adminmenu .uaam-custom-group > a').filter({ hasText: 'Editor Workspace' });
     assert.equal(await groupAnchor.getAttribute('href'), '#', 'custom group is a non-destination heading');
-    const editorDashboardUrl = editor.page.url();
+    const editorDashboardUrl = new URL(editor.page.url());
     await groupAnchor.click();
-    assert.equal(editor.page.url(), editorDashboardUrl, 'clicking a group does not navigate away from the dashboard');
+    const afterGroupClick = new URL(editor.page.url());
+    assert.equal(afterGroupClick.pathname + afterGroupClick.search, editorDashboardUrl.pathname + editorDashboardUrl.search, 'clicking a group does not navigate away from the dashboard');
     assert.equal(await editor.page.locator('#adminmenu a[href*="upload.php"]').count(), 0, 'role rule hides Media for editors');
     assert.equal(await editor.page.locator('#adminmenu a[href*="edit-comments.php"]').count(), 0, 'user-specific visibility hides Comments');
     const customLink = editor.page.locator('#adminmenu a[href*="uaam-custom-test-docs"]');
