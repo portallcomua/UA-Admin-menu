@@ -11,7 +11,9 @@ foreach ($layouts['editor'] as $node) {
 if (!$found_template) throw new RuntimeException('Template was not applied to the selected role.');
 
 $hidden = get_option('uaam_pro_user_hidden', array());
-if (empty($hidden[$editor->ID]) || !in_array('menu-comments', $hidden[$editor->ID], true)) {
+if (empty($hidden[$editor->ID])
+    || !in_array('menu-comments', $hidden[$editor->ID], true)
+    || !in_array('menu-pages', $hidden[$editor->ID], true)) {
     throw new RuntimeException('User-specific hidden menu settings were not restored from export.');
 }
 $links = get_option('uaam_pro_custom_links', array());
