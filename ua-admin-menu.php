@@ -202,6 +202,39 @@ function uaam_register_paybox_service() {
 }
 add_action('plugins_loaded', 'uaam_register_paybox_service', 30);
 
+/**
+ * Create the matching UA Project Manager project so Privat payment requests
+ * can be recorded and manually approved in the central manager.
+ */
+function uaam_register_paybox_project() {
+    if (!current_user_can('manage_options') || !class_exists('UAPM_Projects')) return;
+    $project = \\UAPM_Projects::get_by_slug('ua-admin-menu');
+    if (!$project) {
+        $project_id = \\UAPM_Projects::create(array(
+            'name' => 'UA Admin Menu',
+            'slug' => 'ua-admin-menu',
+            'project_key' => 'ua-admin-menu',
+            'description' => 'WordPress admin menu organizer.',
+            'version' => UAAM_VERSION,
+            'author' => 'UAServer',
+            'website_url' => 'https://uaserver.pp.ua/ua-admin-menu/',
+            'documentation_url' => 'https://uaserver.pp.ua/ua-admin-menu/',
+            'github_repository' => 'portallcomua/UA-Admin-menu',
+            'github_branch' => 'main',
+            'status' => 'active'
+        ));
+        if (is_wp_error($project_id)) return;
+    } else {
+        $project_id = (int) $project->id;
+    }
+    $map = get_option('uapm_paybox_project_map', array());
+    if (empty($map[$project_id])) {
+        $sync = '\\\\UAPM\\\\PayBox\\\\sync_project_to_paybox';
+        if (function_exists($sync)) call_user_func($sync, (int) $project_id);
+    }
+}
+add_action('admin_init', 'uaam_register_paybox_project', 30);
+
 function uaam_toggle_drag_mode() {
     if (!current_user_can('manage_options')) wp_die('Forbidden', 403);
     check_admin_referer('uaam_toggle_drag_mode');
