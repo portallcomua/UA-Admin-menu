@@ -48,6 +48,7 @@ function findNode(nodes, id) {
     await editor.page.locator('#adminmenu .uaam-custom-group .wp-menu-name').filter({ hasText: 'Editor Workspace' }).waitFor();
     assert.equal(await editor.page.locator('#adminmenu a[href*="upload.php"]').count(), 0, 'role rule hides Media for editors');
     assert.equal(await editor.page.locator('#adminmenu a[href*="edit-comments.php"]').count(), 0, 'user-specific visibility hides Comments');
+    assert.equal(await editor.page.locator('#adminmenu a[href*="post_type=page"]').count(), 0, 'user-specific visibility form hides the additional Pages entry');
     const customLink = editor.page.locator('#adminmenu a[href*="uaam-custom-test-docs"]');
     await customLink.waitFor();
     assert.equal(await customLink.getAttribute('target'), '_blank', 'custom link opens in a new tab');
