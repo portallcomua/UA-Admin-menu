@@ -148,12 +148,12 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin "$TARGET_BRANCH"
-          git checkout -B "$TARGET_BRANCH" "origin/$TARGET_BRANCH"
           git add wordpress.org-assets/*.png
           if git diff --cached --quiet; then
             echo "Listing assets are already up to date."
             exit 0
           fi
           git commit -m "Add generated WordPress.org listing assets [skip ci]"
+          git fetch origin "$TARGET_BRANCH"
+          git rebase "origin/$TARGET_BRANCH"
           git push origin "HEAD:$TARGET_BRANCH"
