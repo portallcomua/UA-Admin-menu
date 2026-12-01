@@ -23,6 +23,7 @@ remove_block(
     "PRO purchase and license panel",
 )
 source = re.sub(r"(?m)^\s*<\?php uaam_render_pro_box\(\); \?>\s*\n", "", source)
+source = re.sub(r"\.uaam-pro-card\{.*?\}\.uaam-pro-active\{.*?\}\.uaam-pro-buy\{.*?\}", "", source, flags=re.S)
 remove_block(
     r"^function uaam_github_update\(\$transient\) \{.*?^add_filter\('pre_set_site_transient_update_plugins', 'uaam_github_update'\);\s*",
     "GitHub PRO updater",
