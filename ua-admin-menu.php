@@ -177,6 +177,7 @@ function uaam_register_paybox_service() {
             'price' => '$9.99',
             'payment_mode' => 'both',
             'privat_konvert_term' => 9999,
+            'privat_konvert_enabled' => 1,
             'enabled' => 1
         ));
         if ($service_id && class_exists('\\UAPM\\PayBox\\UPB_Services')) {
@@ -185,6 +186,7 @@ function uaam_register_paybox_service() {
                 if (empty($service['price'])) $service['price'] = '$9.99';
                 if (empty($service['description'])) $service['description'] = 'UA Admin Menu PRO — lifetime license for one website plus localhost.';
                 if (!isset($service['privat_konvert_term'])) $service['privat_konvert_term'] = 9999;
+                if (class_exists('\\UAPM\\PayBox\\UPB_Settings') && \\UAPM\\PayBox\\UPB_Settings::get('privat_default_url')) $service['privat_konvert_enabled'] = 1;
                 \\UAPM\\PayBox\\UPB_Services::save($service_id, $service);
             }
         }
@@ -265,6 +267,7 @@ function uaam_enqueue_admin($hook) {
             'saved' => uaam_text('Меню збережено', 'Menu saved'),
             'saving' => uaam_text('Збереження…', 'Saving…'),
             'error' => uaam_text('Не вдалося зберегти', 'Could not save'),
+            'save' => uaam_text('Зберегти', 'Save'),
             'delete' => uaam_text('Видалити', 'Delete'),
             'restore' => uaam_text('Відновити', 'Restore'),
             'rename' => uaam_text('Перейменувати', 'Rename'),
@@ -413,13 +416,13 @@ function uaam_enqueue_admin($hook) {
       $.post(UAAM.ajax,{action:'uaam_save_layout',nonce:UAAM.nonce,layout:JSON.stringify(serialize($('#uaam-root')))},function(r){
         if(r&&r.success){$('#uaam-status').text(UAAM.strings.saved);setTimeout(function(){window.location.reload();},900);}
         else $('#uaam-status').text(UAAM.strings.error);
-      }).fail(function(){$('#uaam-status').text(UAAM.strings.error);}).always(function(){setTimeout(function(){$button.prop('disabled',false).text('Зберегти');},1000);});
+      }).fail(function(){$('#uaam-status').text(UAAM.strings.error);}).always(function(){setTimeout(function(){$button.prop('disabled',false).text(UAAM.strings.save);},1000);});
     });
   });
 })(jQuery);
 JS;
     wp_add_inline_script('uaam-admin', $js);
-    $css = '.uaam-pro-card{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#fff;border:1px solid #c3c4c7;border-left:4px solid #2271b1;padding:12px 14px;margin:16px 0;max-width:760px}.uaam-pro-card>span{color:#50575e}.uaam-pro-active{font-weight:600;color:#16803c!important}.uaam-pro-buy{margin-left:auto}.uaam-wrap{max-width:900px}.uaam-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:18px 0}.uaam-editor{max-width:760px}.uaam-sort-list{list-style:none;margin:0 0 0 22px;min-height:22px;padding:4px}.uaam-editor>#uaam-root{margin-left:0;background:#fff;border:1px solid #c3c4c7;padding:12px}.uaam-sort-item{margin:5px 0}.uaam-sort-item.uaam-collapsed>.uaam-sort-list{display:none}.uaam-sort-item[data-type=group]>.uaam-sort-list{display:block;min-height:22px;border:1px dashed #c3c4c7;border-radius:3px}.uaam-sort-item[data-type=group].uaam-collapsed>.uaam-sort-list:empty{display:block}.uaam-toggle{border:0;background:transparent;padding:0 2px;cursor:pointer;color:#50575e;display:inline-flex;align-items:center}.uaam-toggle .dashicons{font-size:18px;width:18px;height:18px}.uaam-row{display:flex;align-items:center;gap:9px;min-height:38px;padding:5px 10px;background:#f6f7f7;border:1px solid #c3c4c7;border-radius:3px;cursor:default}.uaam-drag{cursor:move;margin-left:auto;color:#646970}.uaam-sort-item[data-type=group]>.uaam-row{background:#eaf3fb;border-color:#8cabc5}.uaam-row .uaam-rename{margin-left:auto}.uaam-row .uaam-delete,.uaam-row .uaam-restore{color:#b32d2e}.uaam-row .uaam-restore{display:none;color:#2271b1}.uaam-hidden-item>.uaam-row{opacity:.55;background:#f0f0f1}.uaam-hidden-item>.uaam-row .uaam-delete{display:none}.uaam-hidden-item>.uaam-row .uaam-restore{display:inline}.uaam-placeholder{height:42px;border:2px dashed #2271b1;background:#f0f6fc;margin:5px 0}#uaam-status{font-weight:600}';
+    $css = '.uaam-pro-card{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#fff;border:1px solid #c3c4c7;border-left:4px solid #2271b1;padding:12px 14px;margin:16px 0;max-width:760px}.uaam-pro-card>span{color:#50575e}.uaam-pro-active{font-weight:600;color:#16803c!important}.uaam-pro-buy{margin-left:auto}.uaam-wrap{max-width:900px}.uaam-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:18px 0}.uaam-editor{max-width:760px}.uaam-sort-list{list-style:none;margin:0 0 0 22px;min-height:22px;padding:4px}.uaam-editor>#uaam-root{margin-left:0;background:#fff;border:1px solid #c3c4c7;padding:12px}.uaam-sort-item{margin:5px 0}.uaam-sort-item.uaam-collapsed>.uaam-sort-list{display:none}.uaam-sort-item[data-type=group]>.uaam-sort-list{display:block;min-height:22px;border:1px dashed #c3c4c7;border-radius:3px}.uaam-sort-item[data-type=group].uaam-collapsed>.uaam-sort-list:not(:empty){display:none}.uaam-sort-item[data-type=group].uaam-collapsed>.uaam-sort-list:empty{display:block}.uaam-toggle{border:0;background:transparent;padding:0 2px;cursor:pointer;color:#50575e;display:inline-flex;align-items:center}.uaam-toggle .dashicons{font-size:18px;width:18px;height:18px}.uaam-row{display:flex;align-items:center;gap:9px;min-height:38px;padding:5px 10px;background:#f6f7f7;border:1px solid #c3c4c7;border-radius:3px;cursor:default}.uaam-drag{cursor:move;margin-left:auto;color:#646970}.uaam-sort-item[data-type=group]>.uaam-row{background:#eaf3fb;border-color:#8cabc5}.uaam-row .uaam-rename{margin-left:auto}.uaam-row .uaam-delete,.uaam-row .uaam-restore{color:#b32d2e}.uaam-row .uaam-restore{display:none;color:#2271b1}.uaam-hidden-item>.uaam-row{opacity:.55;background:#f0f0f1}.uaam-hidden-item>.uaam-row .uaam-delete{display:none}.uaam-hidden-item>.uaam-row .uaam-restore{display:inline}.uaam-placeholder{height:42px;border:2px dashed #2271b1;background:#f0f6fc;margin:5px 0}#uaam-status{font-weight:600}';
     wp_register_style('uaam-admin-style', false, array(), UAAM_VERSION);
     wp_enqueue_style('uaam-admin-style');
     wp_add_inline_style('uaam-admin-style', $css);
