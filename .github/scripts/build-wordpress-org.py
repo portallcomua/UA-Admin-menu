@@ -94,6 +94,11 @@ remove_block(
     r"^function uaam_register_paybox_service\(\) \{.*?^add_action\('plugins_loaded', 'uaam_register_paybox_service', 30\);\s*",
     "UA Pay Box integration",
 )
+source = source.replace("""/**
+ * Create the matching UA Project Manager project so Privat payment requests
+ * can be recorded and manually approved in the central manager.
+ */
+""", "")
 remove_block(
     r"^function uaam_register_paybox_project\(\) \{.*?^add_action\('admin_init', 'uaam_register_paybox_project', 30\);\s*",
     "UA Project Manager project registration",
