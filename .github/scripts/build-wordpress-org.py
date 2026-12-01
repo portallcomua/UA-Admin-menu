@@ -21,49 +21,37 @@ if (is_readable(UAAM_DIR . 'includes/uaam-pro.php')) {
 """, "")
 
 # Strip PRO-only role-layout editing from the Free source.
-source, count = re.subn(
-    r"(?ms)^    \$selected_role = '';\n    \$editor_layout = uaam_user_layout\(\);\n    if \(function_exists\('uaam_pro_is_active'\).*?^    \$tree = uaam_merge_layout_with_menu_tree\(\$editor_layout, uaam_get_menu_tree\(\)\);",
-    "    $tree = uaam_merge_layout_with_menu_tree(uaam_user_layout(), uaam_get_menu_tree());",
-    source,
-    count=1,
-)
-if count != 1:
+start_marker = "    $selected_role = '';\\n"
+end_marker = "    $tree = uaam_merge_layout_with_menu_tree($editor_layout, uaam_get_menu_tree());"
+start = source.find(start_marker)
+end = source.find(end_marker, start)
+if start < 0 or end < 0:
     raise SystemExit("Could not safely remove PRO role editor from WordPress.org build")
+source = source[:start] + "    $tree = uaam_merge_layout_with_menu_tree(uaam_user_layout(), uaam_get_menu_tree());" + source[end + len(end_marker):]
 
-# Remove the role selector from the Free settings page (not the nested role conditional).
-source, count = re.subn(
-    r"(?ms)^      <\?php if \(function_exists\('uaam_pro_is_active'\) && uaam_pro_is_active\(\)\) : \?>\n.*?^      <\?php endif; \?>\n",
-    "",
-    source,
-    count=1,
-)
-if count != 1:
-    raise SystemExit("Could not safely remove PRO role selector markup from WordPress.org build")
-source, count = re.subn(
-    r"(?m)^      <p><\?php echo esc_html\(\$selected_role !== '' \?.*?\); \?></p>\n",
-    "      <p><?php echo esc_html(uaam_text('Перетягуйте пункти мишкою. Перетягніть пункт у заголовок, щоб зробити його підпунктом. Зміни застосовуються лише до вашого облікового запису.', 'Drag items to reorder them. Drop an item into a heading to make it a submenu item. Changes apply only to your user account.')); ?></p>\n",
-    source,
-    count=1,
-)
-if count != 1:
-    raise SystemExit("Could not safely replace PRO-specific editor instructions in Free build")
-source = source.replace("""      <?php if (function_exists('uaam_pro_is_active') && uaam_pro_is_active()) : ?>
-        <form method="get" class="uaam-layout-scope">
-          <input type="hidden" name="page" value="<?php echo esc_attr(UAAM_SLUG); ?>">
-          <label for="uaam-edit-role"><strong><?php echo esc_html(uaam_text('Редагувати меню для:', 'Edit menu for:')); ?></strong></label>
-          <select id="uaam-edit-role" name="uaam_edit_role" onchange="this.form.submit()">
-            <option value=""><?php echo esc_html(uaam_text('Мій особистий макет', 'My personal layout')); ?></option>
-            <?php foreach ($available_roles as $role_slug => $role_data) : ?>
-              <option value="<?php echo esc_attr($role_slug); ?>" <?php selected($selected_role, $role_slug); ?>><?php echo esc_html(translate_user_role($role_data['name'])); ?></option>
-            <?php endforeach; ?>
-          </select>
-          <?php if ($selected_role !== '') : ?>
-            <p class="description"><?php echo esc_html(uaam_text('Зміни застосовуватимуться до всіх користувачів із цією роллю.', 'Changes will apply to all users with this role.')); ?></p>
-          <?php endif; ?>
-        </form>
-      <?php endif; ?>
-      <p><?php echo esc_html($selected_role !== '' ? uaam_text('Перетягуйте пункти мишкою. Зміни стосуватимуться вибраної ролі.', 'Drag items to arrange the selected role menu.') : uaam_text('Перетягуйте пункти мишкою. Перетягніть пункт у заголовок, щоб зробити його підпунктом. Зміни застосовуються лише до вашого облікового запису.', 'Drag items to reorder them. Drop an item into a heading to make it a submenu item. Changes apply only to your user account.')); ?></p>""",
-"""      <p><?php echo esc_html(uaam_text('Перетягуйте пункти мишкою. Перетягніть пункт у заголовок, щоб зробити його підпунктом. Зміни застосовуються лише до вашого облікового запису.', 'Drag items to reorder them. Drop an item into a heading to make it a submenu item. Changes apply only to your user account.')); ?></p>""")
+# Remove the role selector markup, using the outer PHP block boundaries.
+start_marker = "      <?php if (function_exists('uaam_pro_is_active') && uaam_pro_is_active()) : ?>\\n"
+start = source.find(start_marker)
+if start < 0:
+    raise SystemExit("Could not locate PRO role selector markup in WordPress.org build")
+end_marker = "      <?php endif; ?>\\n"
+end = source.find(end_marker, start)
+if end < 0:
+    raise SystemExit("Could not locate end of PRO role selector markup in WordPress.org build")
+source = source[:start] + source[end + len(end_marker):]
+
+# Replace role-dependent editor instructions with the Free-version wording.
+start_marker = "      <p><?php echo esc_html($selected_role !== '' ? "
+start = source.find(start_marker)
+if start < 0:
+    raise SystemExit("Could not locate PRO-specific editor instructions in WordPress.org build")
+end_marker = "</p>\\n"
+end = source.find(end_marker, start)
+if end < 0:
+    raise SystemExit("Could not locate end of PRO-specific editor instructions in WordPress.org build")
+free_instructions = "      <p><?php echo esc_html(uaam_text('Перетягуйте пункти мишкою. Перетягніть пункт у заголовок, щоб зробити його підпунктом. Зміни застосовуються лише до вашого облікового запису.', 'Drag items to reorder them. Drop an item into a heading to make it a submenu item. Changes apply only to your user account.')); ?></p>\\n"
+source = source[:start] + free_instructions + source[end + len(end_marker):]
+
 source = source.replace("""        'nonce' => wp_create_nonce('uaam_save_layout'),
         'role' => (isset($_GET['uaam_edit_role']) ? sanitize_key(wp_unslash($_GET['uaam_edit_role'])) : ''),
         'strings' => array(""",
