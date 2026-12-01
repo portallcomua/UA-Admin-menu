@@ -151,7 +151,7 @@ function findNode(nodes, id) {
     await dashboardInGroup.dragTo(postsSubmenu, { sourcePosition: { x: 8, y: 8 }, targetPosition: { x: 40, y: 12 } });
     await admin.page.waitForFunction(() => !!document.querySelector('#uaam-root li[data-id="menu-posts"] > ul > li[data-id="toplevel_page_qa-plugin-menu"]'));
     await admin.page.locator('#uaam-undo').click();
-    await admin.page.waitForFunction(() => !!document.querySelector('#uaam-root > li[data-id="group-editor-workspace"] > ul > li[data-id="menu-dashboard"]'));
+    await admin.page.waitForFunction(() => !!document.querySelector('#uaam-root > li[data-id="group-editor-workspace"] > ul > li[data-id="toplevel_page_qa-plugin-menu"]'));
     await admin.page.locator('#uaam-redo').click();
     await admin.page.waitForFunction(() => !!document.querySelector('#uaam-root li[data-id="menu-posts"] > ul > li[data-id="menu-dashboard"]'));
 
