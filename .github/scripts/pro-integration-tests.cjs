@@ -69,6 +69,21 @@ function findNode(nodes, id) {
     assert.equal(updater.data.package, 'https://github.com/portallcomua/UA-Admin-menu/releases/latest/download/ua-admin-menu-pro.zip', 'PRO updater uses the permanent PRO ZIP URL');
     assert.deepEqual(updater.data.requests, ['latest', 'asset'], 'PRO updater avoids the rate-limited GitHub REST API');
 
+    const addLinkForm = admin.page.locator('form').filter({
+      has: admin.page.locator('input[name="action"][value="uaam_pro_add_link"]')
+    });
+    await addLinkForm.locator('input[name="label"]').fill('QA Added Link');
+    await addLinkForm.locator('input[name="url"]').fill('https://example.com/qa');
+    await addLinkForm.locator('input[name="icon"]').fill('dashicons-admin-links');
+    await addLinkForm.locator('input[name="new_tab"]').check();
+    await addLinkForm.locator('button').click();
+    await admin.page.waitForLoadState('networkidle');
+    let current = await state(admin.page);
+    assert.ok(Object.values(current.custom_links).some(link => link.label === 'QA Added Link' && Number(link.new_tab) === 1), 'custom link form saves URL, icon and new-tab option');
+
+    await admin.page.goto(SETTINGS + '&uaam_edit_role=editor', { waitUntil: 'networkidle' });
+    assert.equal(await admin.page.locator('#uaam-edit-role').inputValue(), 'editor', 'selected role remains available after returning to its editor');
+
     admin.page.once('dialog', dialog => dialog.accept('QA Role Saved'));
     await admin.page.click('#uaam-add-group');
     const savedGroup = admin.page.locator('#uaam-root .uaam-item-label').filter({ hasText: 'QA Role Saved' });
@@ -110,7 +125,7 @@ function findNode(nodes, id) {
     const saveJson = await saveResponse.json();
     assert.equal(saveJson.success, true, 'role layout save succeeds');
     await admin.page.waitForTimeout(1100);
-    let current = await state(admin.page);
+    current = await state(admin.page);
     assert.ok(containsLabel(current.role_layouts.editor, 'QA Role Saved'), 'Save writes the role-specific layout');
     const postsNode = findNode(current.role_layouts.editor, 'menu-posts');
     assert.ok(postsNode && (postsNode.children || []).some(node => node.id === 'menu-dashboard'), 'a menu item without its own submenu can be nested under another item');
