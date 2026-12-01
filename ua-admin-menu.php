@@ -181,13 +181,39 @@ add_action('admin_menu', 'uaam_admin_menu', 9999);
 
 function uaam_settings_page() {
     if (!current_user_can('manage_options')) return;
-    $tree = uaam_merge_layout_with_menu_tree(uaam_user_layout(), uaam_get_menu_tree());
+    $selected_role = '';
+    $editor_layout = uaam_user_layout();
+    if (function_exists('uaam_pro_is_active') && uaam_pro_is_active()) {
+        $requested_role = isset($_GET['uaam_edit_role']) ? sanitize_key(wp_unslash($_GET['uaam_edit_role'])) : '';
+        $available_roles = function_exists('uaam_pro_roles') ? uaam_pro_roles() : array();
+        $role_layouts = get_option('uaam_pro_role_layouts', array());
+        if ($requested_role !== '' && isset($available_roles[$requested_role], $role_layouts[$requested_role]) && is_array($role_layouts[$requested_role])) {
+            $selected_role = $requested_role;
+            $editor_layout = $role_layouts[$requested_role];
+        }
+    }
+    $tree = uaam_merge_layout_with_menu_tree($editor_layout, uaam_get_menu_tree());
     ?>
     <div class="wrap uaam-wrap">
       <h1>UA Admin Menu</h1>
       <?php uaam_render_pro_box(); ?>
       <?php if (function_exists('uaam_pro_render_tools')) uaam_pro_render_tools(); ?>
-      <p><?php echo esc_html(uaam_text('Перетягуйте пункти мишкою. Перетягніть пункт у заголовок, щоб зробити його підпунктом. Зміни застосовуються лише до вашого облікового запису.', 'Drag items to reorder them. Drop an item into a heading to make it a submenu item. Changes apply only to your user account.')); ?></p>
+      <?php if (function_exists('uaam_pro_is_active') && uaam_pro_is_active()) : ?>
+        <form method="get" class="uaam-layout-scope">
+          <input type="hidden" name="page" value="<?php echo esc_attr(UAAM_SLUG); ?>">
+          <label for="uaam-edit-role"><strong><?php echo esc_html(uaam_text('Редагувати меню для:', 'Edit menu for:')); ?></strong></label>
+          <select id="uaam-edit-role" name="uaam_edit_role" onchange="this.form.submit()">
+            <option value=""><?php echo esc_html(uaam_text('Мій особистий макет', 'My personal layout')); ?></option>
+            <?php foreach ($available_roles as $role_slug => $role_data) : ?>
+              <option value="<?php echo esc_attr($role_slug); ?>" <?php selected($selected_role, $role_slug); ?>><?php echo esc_html(translate_user_role($role_data['name'])); ?></option>
+            <?php endforeach; ?>
+          </select>
+          <?php if ($selected_role !== '') : ?>
+            <p class="description"><?php echo esc_html(uaam_text('Зміни застосовуватимуться до всіх користувачів із цією роллю.', 'Changes will apply to all users with this role.')); ?></p>
+          <?php endif; ?>
+        </form>
+      <?php endif; ?>
+      <p><?php echo esc_html($selected_role !== '' ? uaam_text('Перетягуйте пункти мишкою. Зміни стосуватимуться вибраної ролі.', 'Drag items to arrange the selected role menu.') : uaam_text('Перетягуйте пункти мишкою. Перетягніть пункт у заголовок, щоб зробити його підпунктом. Зміни застосовуються лише до вашого облікового запису.', 'Drag items to reorder them. Drop an item into a heading to make it a submenu item. Changes apply only to your user account.')); ?></p>
       <div class="uaam-toolbar">
         <button type="button" class="button" id="uaam-add-group"><?php echo esc_html(uaam_text('+ Створити заголовок', '+ Add heading')); ?></button>
         <button type="button" class="button" id="uaam-undo" disabled><?php echo esc_html(uaam_text('← Назад', '← Undo')); ?></button>
@@ -351,7 +377,19 @@ function uaam_save_layout() {
         wp_send_json_error(array('message' => uaam_text('Структуру меню заблоковано іншим адміністратором.', 'The menu structure is locked by another administrator.')), 403);
     }
     $clean = uaam_sanitize_layout($layout, 0);
-    update_user_meta(get_current_user_id(), 'uaam_menu_layout', $clean);
+    $role = isset($_POST['role']) ? sanitize_key(wp_unslash($_POST['role'])) : '';
+    if ($role !== '') {
+        if (!function_exists('uaam_pro_is_active') || !uaam_pro_is_active() || !function_exists('uaam_pro_roles')) {
+            wp_send_json_error(array('message' => 'pro_required'), 403);
+        }
+        $roles = uaam_pro_roles();
+        if (!isset($roles[$role])) wp_send_json_error(array('message' => 'invalid_role'), 400);
+        $role_layouts = get_option('uaam_pro_role_layouts', array());
+        $role_layouts[$role] = $clean;
+        update_option('uaam_pro_role_layouts', $role_layouts, false);
+    } else {
+        update_user_meta(get_current_user_id(), 'uaam_menu_layout', $clean);
+    }
     wp_send_json_success(array('message' => uaam_text('Збережено', 'Saved')));
 }
 add_action('wp_ajax_uaam_save_layout', 'uaam_save_layout');
@@ -394,6 +432,7 @@ function uaam_enqueue_admin($hook) {
     $data = array(
         'ajax' => admin_url('admin-ajax.php'),
         'nonce' => wp_create_nonce('uaam_save_layout'),
+        'role' => (isset($_GET['uaam_edit_role']) ? sanitize_key(wp_unslash($_GET['uaam_edit_role'])) : ''),
         'strings' => array(
             'group' => uaam_text('Введіть назву заголовка:', 'Enter heading title:'),
             'saved' => uaam_text('Меню збережено', 'Menu saved'),
@@ -555,7 +594,7 @@ function uaam_enqueue_admin($hook) {
     });
     $('#uaam-save').on('click',function(){
       var $button=$(this).prop('disabled',true).text(UAAM.strings.saving);
-      $.post(UAAM.ajax,{action:'uaam_save_layout',nonce:UAAM.nonce,layout:JSON.stringify(serialize($('#uaam-root')))},function(r){
+      $.post(UAAM.ajax,{action:'uaam_save_layout',nonce:UAAM.nonce,role:UAAM.role||'',layout:JSON.stringify(serialize($('#uaam-root')))},function(r){
         if(r&&r.success){$('#uaam-status').text(UAAM.strings.saved);setTimeout(function(){window.location.reload();},900);}
         else $('#uaam-status').text(UAAM.strings.error);
       }).fail(function(){$('#uaam-status').text(UAAM.strings.error);}).always(function(){setTimeout(function(){$button.prop('disabled',false).text(UAAM.strings.save);},1000);});
