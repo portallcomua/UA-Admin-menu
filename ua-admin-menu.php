@@ -2,7 +2,7 @@
 /**
  * Plugin Name: UA Admin Menu
  * Description: Просте перетягування пунктів адміністративного меню WordPress та створення власних груп.
- * Version: 1.0.3
+ * Version: 1.1.0
  * Author: UAServer
  * Author URI: https://uaserver.pp.ua/
  * Text Domain: ua-admin-menu
@@ -12,10 +12,15 @@
  */
 if (!defined('ABSPATH')) exit;
 
-define('UAAM_VERSION', '1.0.3');
+define('UAAM_VERSION', '1.1.0');
 define('UAAM_FILE', __FILE__);
 define('UAAM_DIR', plugin_dir_path(__FILE__));
 define('UAAM_SLUG', 'ua-admin-menu');
+
+// Paid features are isolated from the WordPress.org Free build.
+if (is_readable(UAAM_DIR . 'includes/uaam-pro.php')) {
+    require_once UAAM_DIR . 'includes/uaam-pro.php';
+}
 
 function uaam_text($uk, $en) {
     return (determine_locale() === 'uk' || strpos(determine_locale(), 'uk_') === 0) ? $uk : $en;
@@ -117,6 +122,7 @@ function uaam_settings_page() {
     <div class="wrap uaam-wrap">
       <h1>UA Admin Menu</h1>
       <?php uaam_render_pro_box(); ?>
+      <?php if (function_exists('uaam_pro_render_tools')) uaam_pro_render_tools(); ?>
       <p><?php echo esc_html(uaam_text('Перетягуйте пункти мишкою. Перетягніть пункт у заголовок, щоб зробити його підпунктом. Зміни застосовуються лише до вашого облікового запису.', 'Drag items to reorder them. Drop an item into a heading to make it a submenu item. Changes apply only to your user account.')); ?></p>
       <div class="uaam-toolbar">
         <button type="button" class="button" id="uaam-add-group"><?php echo esc_html(uaam_text('+ Створити заголовок', '+ Add heading')); ?></button>
@@ -261,6 +267,9 @@ function uaam_save_layout() {
     $raw = isset($_POST['layout']) ? wp_unslash($_POST['layout']) : '';
     $layout = json_decode($raw, true);
     if (!is_array($layout)) wp_send_json_error(array('message' => 'invalid_layout'), 400);
+    if (function_exists('uaam_pro_can_edit_layout') && !uaam_pro_can_edit_layout()) {
+        wp_send_json_error(array('message' => uaam_text('Структуру меню заблоковано іншим адміністратором.', 'The menu structure is locked by another administrator.')), 403);
+    }
     $clean = uaam_sanitize_layout($layout, 0);
     update_user_meta(get_current_user_id(), 'uaam_menu_layout', $clean);
     wp_send_json_success(array('message' => uaam_text('Збережено', 'Saved')));
@@ -388,8 +397,18 @@ function uaam_enqueue_admin($hook) {
         tolerance:'pointer',
         forcePlaceholderSize:true,
         dropOnEmpty:true,
+        scroll:true,
+        scrollSensitivity:55,
+        scrollSpeed:18,
+        revert:120,
+        appendTo:'body',
         receive:function(e,ui){
-          if(ui.item.attr('data-type')==='group' && $list.closest('li.uaam-sort-item[data-type="group"]').length){
+          var isRoot = $list.attr('id') === 'uaam-root';
+          if (ui.item.attr('data-type') === 'group' && !isRoot) {
+            $(ui.sender).sortable('cancel');
+            return;
+          }
+          if (ui.item.attr('data-type') === 'group' && $list.closest('li.uaam-sort-item').length) {
             $(ui.sender).sortable('cancel');
           }
         },
