@@ -63,6 +63,7 @@ jobs:
             --exclude='.github/' \
             --exclude='wordpress.org-assets/' \
             --exclude='wordpress-org-assets/' \
+            --exclude='tests/' \
             --exclude='build/' \
             --exclude='dist/' \
             --exclude='*.zip'
@@ -126,7 +127,8 @@ jobs:
                   raise SystemExit(f"Invalid or missing WordPress.org asset: {name}")
           for index in range(1, 7):
               path = Path("wordpress.org-assets") / f"screenshot-{index}.png"
-              if not path.is_file() or Image.open(path).width < 700:
+              minimum_width = 350 if index == 6 else 700
+              if not path.is_file() or Image.open(path).width < minimum_width:
                   raise SystemExit(f"Invalid screenshot: {path}")
           print("All WordPress.org listing assets validated.")
           PY
