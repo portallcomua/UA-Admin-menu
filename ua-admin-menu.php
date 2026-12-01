@@ -2,7 +2,7 @@
 /**
  * Plugin Name: UA Admin Menu
  * Description: Просте перетягування пунктів адміністративного меню WordPress та створення власних груп.
- * Version: 1.1.2
+ * Version: 1.1.3
  * Author: UAServer
  * Author URI: https://uaserver.pp.ua/
  * Text Domain: ua-admin-menu
@@ -12,7 +12,7 @@
  */
 if (!defined('ABSPATH')) exit;
 
-define('UAAM_VERSION', '1.1.2');
+define('UAAM_VERSION', '1.1.3');
 define('UAAM_FILE', __FILE__);
 define('UAAM_DIR', plugin_dir_path(__FILE__));
 define('UAAM_SLUG', 'ua-admin-menu');
@@ -162,7 +162,9 @@ function uaam_render_pro_box() {
         echo '<div class="notice notice-info inline"><p>' . esc_html(uaam_text('UA Project Manager / Pay Box не підключено. Підключіть менеджер для налаштування оплати та ліцензії.', 'UA Project Manager / Pay Box is not connected. Connect it to configure payments and licensing.')) . '</p></div>';
         return;
     }
-    $is_active = function_exists($premium_check) && call_user_func($premium_check, get_current_user_id(), $service_id);
+    $is_active = function_exists('uaam_pro_is_active')
+        ? uaam_pro_is_active()
+        : (function_exists($premium_check) && call_user_func($premium_check, get_current_user_id(), $service_id));
     echo '<div class="uaam-pro-card">';
     echo '<strong>' . esc_html(uaam_text('UA Admin Menu PRO — довічна ліцензія $9.99', 'UA Admin Menu PRO — $9.99 lifetime license')) . '</strong>';
     echo '<span>' . esc_html(uaam_text('1 сайт + localhost. Без щорічних платежів.', '1 website + localhost. No annual payments.')) . '</span>';
