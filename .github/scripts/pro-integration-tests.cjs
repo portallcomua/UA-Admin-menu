@@ -175,6 +175,15 @@ function findNode(nodes, id) {
     const postsNode = findNode(current.role_layouts.editor, 'menu-posts');
     assert.ok(postsNode && (postsNode.children || []).some(node => node.id === qaPluginId), 'a menu item without its own submenu can be nested under another item');
 
+    editor = await login(browser, 'editoruser', 'uaam-test-password');
+    await editor.page.goto(BASE + '/wp-admin/index.php', { waitUntil: 'networkidle' });
+    await editor.page.locator('#adminmenu .uaam-custom-group .wp-menu-name').filter({ hasText: 'Editor Workspace' }).waitFor();
+    const liveNestedPlugin = editor.page.locator('#adminmenu li#menu-posts .wp-submenu a[href*="qa-plugin-menu"]');
+    await liveNestedPlugin.waitFor();
+    assert.equal(await liveNestedPlugin.count(), 1, 'saved role layout and nested plugin menu appear in the real WordPress sidebar');
+    await editor.context.close();
+    editor = null;
+
     // Save a template from the selected role and apply a different template to that role.
     const saveTemplateForm = admin.page.locator('form').filter({
       has: admin.page.locator('input[name="action"][value="uaam_pro_save_template"]')
