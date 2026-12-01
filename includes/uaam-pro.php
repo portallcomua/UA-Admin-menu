@@ -437,7 +437,8 @@ add_action('admin_post_uaam_pro_export', 'uaam_pro_export');
 
 function uaam_pro_import() {
     uaam_pro_post_guard('uaam_pro_import');
-    $raw = wp_unslash($_POST['settings_json'] ?? '');
+    $raw = isset($_POST['settings_json']) ? sanitize_textarea_field(wp_unslash($_POST['settings_json'])) : '';
+    if (strlen($raw) > 1048576) wp_die(esc_html(uaam_text('Файл налаштувань завеликий.', 'Settings file is too large.')), 413);
     $data = json_decode($raw, true);
     if (!is_array($data) || empty($data['layout']) || !is_array($data['layout'])) wp_die(esc_html(uaam_text('Некоректний JSON налаштувань.', 'Invalid settings JSON.')), 400);
     update_user_meta(get_current_user_id(), 'uaam_menu_layout', uaam_sanitize_layout($data['layout'], 0));
