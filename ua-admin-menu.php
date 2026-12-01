@@ -195,6 +195,12 @@ function uaam_register_paybox_service() {
                     $service['price'] = '$9.99';
                     $changed = true;
                 }
+                $developer_whitelist = preg_split('/[\\r\\n,;\\s]+/', (string) ($service['whitelist_domains'] ?? ''));
+                if (!in_array('uaserver.pp.ua', array_map('strtolower', array_map('trim', (array) $developer_whitelist)), true)) {
+                    $developer_whitelist[] = 'uaserver.pp.ua';
+                    $service['whitelist_domains'] = implode("\\n", array_filter(array_map('trim', $developer_whitelist)));
+                    $changed = true;
+                }
                 $description = 'UA Admin Menu PRO — lifetime license for one website plus localhost.';
                 if (($service['description'] ?? '') !== $description) { $service['description'] = $description; $changed = true; }
                 if (($service['payment_mode'] ?? '') !== 'both') { $service['payment_mode'] = 'both'; $changed = true; }
