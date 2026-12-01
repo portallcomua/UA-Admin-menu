@@ -415,14 +415,23 @@ function uaam_set_drag_mode() {
 }
 add_action('wp_ajax_uaam_set_drag_mode', 'uaam_set_drag_mode');
 
+function uaam_sanitize_menu_id($value) {
+    if (!is_scalar($value)) return '';
+    $value = wp_check_invalid_utf8((string) $value, true);
+    $value = wp_strip_all_tags($value);
+    $value = preg_replace('/[\\x00-\\x1F\\x7F]/u', '', $value);
+    return substr(trim($value), 0, 191);
+}
+
 function uaam_sanitize_layout($nodes, $depth) {
     if ($depth > 3 || !is_array($nodes)) return array();
     $out = array();
     foreach (array_slice($nodes, 0, 150) as $node) {
         if (!is_array($node)) continue;
         $type = (($node['type'] ?? '') === 'group') ? 'group' : 'item';
-        $id = sanitize_text_field($node['id'] ?? '');
-        $label = sanitize_text_field($node['label'] ?? '');
+        $id = uaam_sanitize_menu_id($node['id'] ?? '');
+        $label_raw = isset($node['label']) && is_scalar($node['label']) ? (string) $node['label'] : '';
+        $label = sanitize_text_field($label_raw);
         if ($type === 'item' && $id === '') continue;
         if ($type === 'group' && $label === '') $label = uaam_text('Група', 'Group');
         if ($type === 'group' && ($id === '' || $id === 'group-new' || strpos($id, 'group-') !== 0)) $id = 'group-' . wp_generate_uuid4();
