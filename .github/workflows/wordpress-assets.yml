@@ -110,6 +110,47 @@ jobs:
           wp --path="$WP_PATH" --require="$WP_PATH/wp-content/plugins/plugin-check/cli.php" plugin check ua-admin-menu --format=json > "$RUNNER_TEMP/plugin-check.json"
           cat "$RUNNER_TEMP/plugin-check.json"
 
+      - name: Build and activate the PRO package in WordPress
+        run: |
+          set -euo pipefail
+          mkdir -p build/pro/ua-admin-menu
+          rsync -a ./ build/pro/ua-admin-menu/ \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='wordpress.org-assets/' \
+            --exclude='.wordpress-org/' \
+            --exclude='wordpress-org-assets/' \
+            --exclude='readme.txt' \
+            --exclude='README.md' \
+            --exclude='README' \
+            --exclude='tests/' \
+            --exclude='build/' \
+            --exclude='dist/' \
+            --exclude='*.zip'
+          test -f build/pro/ua-admin-menu/includes/uaam-pro.php
+          wp plugin deactivate ua-admin-menu --path="$WP_PATH"
+          rm -rf "$WP_PATH/wp-content/plugins/ua-admin-menu"
+          mkdir -p "$WP_PATH/wp-content/mu-plugins"
+          cp .github/scripts/pro-test-mu-plugin.php "$WP_PATH/wp-content/mu-plugins/uaam-pro-test.php"
+          cp -a build/pro/ua-admin-menu "$WP_PATH/wp-content/plugins/"
+          wp plugin activate ua-admin-menu --path="$WP_PATH"
+          wp eval-file .github/scripts/setup-pro-test.php --path="$WP_PATH"
+
+      - name: Test PRO features in the real WordPress installation
+        env:
+          NODE_PATH: /tmp/uaam-playwright/node_modules
+        run: |
+          set -euo pipefail
+          if ! curl -fsS http://127.0.0.1:8080/wp-login.php >/dev/null 2>&1; then
+            php -S 127.0.0.1:8080 -t "$WP_PATH" > "$RUNNER_TEMP/wp-pro-server.log" 2>&1 &
+            for i in $(seq 1 40); do
+              if curl -fsS http://127.0.0.1:8080/wp-login.php >/dev/null 2>&1; then break; fi
+              sleep 1
+            done
+          fi
+          node .github/scripts/pro-integration-tests.cjs
+          wp eval-file .github/scripts/verify-pro-test.php --path="$WP_PATH"
+
       - name: Validate WordPress.org asset dimensions
         run: |
           python3 - <<'PY'
