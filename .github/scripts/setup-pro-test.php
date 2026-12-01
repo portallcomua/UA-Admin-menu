@@ -42,7 +42,7 @@ $role_layout = array(
     ),
 );
 update_option('uaam_pro_role_layouts', array('editor' => $role_layout), false);
-update_option('uaam_pro_role_rules', array('menu-media' => array('roles' => array('editor'))), false);
+update_option('uaam_pro_role_rules', array('menu-media' => array('roles' => array('administrator'))), false);
 update_option('uaam_pro_user_hidden', array((int) $editor->ID => array('menu-comments')), false);
 update_option('uaam_pro_custom_links', array(
     'test-docs' => array(
