@@ -19,6 +19,46 @@ namespace UAPM\PayBox {
 }
 
 namespace {
+    $GLOBALS['uaam_test_http_log'] = array();
+    add_filter('pre_http_request', function ($preempt, $args, $url) {
+        if (false !== strpos($url, 'api.github.com')) {
+            $GLOBALS['uaam_test_http_log'][] = 'api';
+            return array('headers' => array(), 'body' => '', 'response' => array('code' => 429));
+        }
+        if ('https://github.com/portallcomua/UA-Admin-menu/releases/latest' === $url) {
+            $GLOBALS['uaam_test_http_log'][] = 'latest';
+            return array(
+                'headers' => array('location' => 'https://github.com/portallcomua/UA-Admin-menu/releases/tag/v1.2.0'),
+                'body' => '',
+                'response' => array('code' => 302),
+            );
+        }
+        if (false !== strpos($url, '/releases/latest/download/ua-admin-menu-pro.zip')) {
+            $GLOBALS['uaam_test_http_log'][] = 'asset';
+            return array('headers' => array(), 'body' => '', 'response' => array('code' => 200));
+        }
+        return $preempt;
+    }, 10, 3);
+
+    add_action('wp_ajax_uaam_test_updater', function () {
+        if (!current_user_can('manage_options') || !function_exists('uaam_github_update')) {
+            wp_send_json_error(array('message' => 'forbidden'), 403);
+        }
+        delete_transient('uaam_github_release');
+        $plugin = plugin_basename(UAAM_FILE);
+        $transient = (object) array(
+            'checked' => array($plugin => UAAM_VERSION),
+            'response' => array(),
+        );
+        $result = uaam_github_update($transient);
+        $update = $result->response[$plugin] ?? null;
+        wp_send_json_success(array(
+            'version' => $update ? $update->new_version : '',
+            'package' => $update ? $update->package : '',
+            'requests' => $GLOBALS['uaam_test_http_log'],
+        ));
+    });
+
     add_action('wp_ajax_uaam_test_state', function () {
         if (!current_user_can('manage_options')) {
             wp_send_json_error(array('message' => 'forbidden'), 403);
