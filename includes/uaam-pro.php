@@ -271,7 +271,12 @@ function uaam_pro_post_guard($action) {
     if (!uaam_pro_is_active()) wp_die(esc_html(uaam_text('Потрібна активна ліцензія PRO.', 'An active PRO license is required.')), 403);
 }
 function uaam_pro_redirect() {
-    wp_safe_redirect(admin_url('options-general.php?page=' . UAAM_SLUG . '#uaam-pro-tools'));
+    $url = admin_url('options-general.php?page=' . UAAM_SLUG);
+    $role = isset($_POST['role']) ? sanitize_key(wp_unslash($_POST['role'])) : '';
+    if ($role !== '' && isset(uaam_pro_roles()[$role])) {
+        $url = add_query_arg('uaam_edit_role', $role, $url);
+    }
+    wp_safe_redirect($url . '#uaam-pro-tools');
     exit;
 }
 function uaam_pro_save_role_layout() {
