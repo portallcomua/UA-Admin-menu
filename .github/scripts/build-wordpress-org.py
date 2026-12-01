@@ -15,6 +15,15 @@ def remove_block(pattern, label):
     source = updated
 
 remove_block(
+    r"^// Paid features are isolated from the WordPress.org Free build\\.\\s*\\nif \\(is_readable\\(UAAM_DIR \\. .includes/uaam-pro.php.\\)\\) \\{.*?^\\}\\s*\\n",
+    "PRO module loader",
+)
+source = re.sub(r"(?m)^\\s*<\\?php if \\(function_exists\\(.uaam_pro_render_tools.\\)\\) uaam_pro_render_tools\\(\\); \\?>\\s*\\n", "", source)
+remove_block(
+    r"^    if \\(function_exists\\(.uaam_pro_can_edit_layout.\\).*?^    \\}\\s*\\n",
+    "PRO menu lock check",
+)
+remove_block(
     r"^function uaam_register_paybox_service\(\) \{.*?^add_action\('plugins_loaded', 'uaam_register_paybox_service', 30\);\s*",
     "UA Pay Box integration",
 )
@@ -47,6 +56,13 @@ hits = [f"{n}: {line.strip()}" for n, line in enumerate(source.splitlines(), 1) 
 if hits:
     raise SystemExit("Monetization/PRO references remain in WordPress.org PHP: " + "; ".join(hits[:12]))
 php.write_text(source, encoding="utf-8")
+pro_module = root / "includes" / "uaam-pro.php"
+if pro_module.exists():
+    pro_module.unlink()
+    try:
+        pro_module.parent.rmdir()
+    except OSError:
+        pass
 
 readme = root / "readme.txt"
 if readme.exists():
