@@ -22,7 +22,7 @@ const path = require('path');
 
     const contentGroup = page.locator('#uaam-root > li[data-id="group-content"]');
     const toggle = contentGroup.locator('.uaam-row .uaam-toggle');
-    if (await toggle.count()) await toggle.click();
+    if (await toggle.count()) await toggle.first().click();
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(out, 'screenshot-2.png'), fullPage: true });
 
