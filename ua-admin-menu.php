@@ -143,7 +143,7 @@ function uaam_register_paybox_service() {
         call_user_func($register, 'ua-admin-menu', 'UA Admin Menu', array(
             'service_type' => 'license',
             'description' => 'PRO license for UA Admin Menu WordPress plugin.',
-            'enabled' => 0
+            'enabled' => 1
         ));
         return;
     }
@@ -468,7 +468,7 @@ function uaam_github_update($transient) {
     }
     $version = ltrim(sanitize_text_field($response['tag_name']), 'vV');
     if (version_compare($version, UAAM_VERSION, '>')) {
-        $package = !empty($response['zipball_url']) ? esc_url_raw($response['zipball_url']) : 'https://github.com/portallcomua/UA-Admin-menu/archive/refs/tags/v' . rawurlencode($version) . '.zip';
+        $package = 'https://github.com/portallcomua/UA-Admin-menu/releases/latest/download/ua-admin-menu-pro.zip';
         $transient->response[$plugin] = (object) array(
             'slug' => 'ua-admin-menu',
             'plugin' => $plugin,
