@@ -368,7 +368,7 @@ function uaam_register_paybox_project() {
 add_action('admin_init', 'uaam_register_paybox_project', 30);
 
 function uaam_toggle_drag_mode() {
-    if (!current_user_can('manage_options')) wp_die('Forbidden', 403);
+    if (!current_user_can('manage_options')) wp_die('Forbidden', '', array('response' => 403));
     check_admin_referer('uaam_toggle_drag_mode');
     $enabled = (bool) get_user_meta(get_current_user_id(), 'uaam_drag_mode', true);
     update_user_meta(get_current_user_id(), 'uaam_drag_mode', $enabled ? 0 : 1);
@@ -388,7 +388,7 @@ function uaam_save_layout() {
     $layout = json_decode($raw, true);
     if (!is_array($layout)) wp_send_json_error(array('message' => 'invalid_layout'), 400);
     if (function_exists('uaam_pro_can_edit_layout') && !uaam_pro_can_edit_layout()) {
-        wp_send_json_error(array('message' => uaam_text('Структуру меню заблоковано іншим адміністратором.', 'The menu structure is locked by another administrator.')), 403);
+        wp_send_json_error(array('message' => uaam_text('Структуру меню заблоковано іншим адміністратором.', 'The menu structure is locked by another administrator.')), '', array('response' => 403));
     }
     $clean = uaam_sanitize_layout($layout, 0);
     $role = isset($_POST['role']) ? sanitize_key(wp_unslash($_POST['role'])) : '';
