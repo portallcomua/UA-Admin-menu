@@ -193,9 +193,11 @@ function uaam_settings_page() {
         $requested_role = isset($_GET['uaam_edit_role']) ? sanitize_key(wp_unslash($_GET['uaam_edit_role'])) : '';
         $available_roles = function_exists('uaam_pro_roles') ? uaam_pro_roles() : array();
         $role_layouts = get_option('uaam_pro_role_layouts', array());
-        if ($requested_role !== '' && isset($available_roles[$requested_role], $role_layouts[$requested_role]) && is_array($role_layouts[$requested_role])) {
+        if ($requested_role !== '' && isset($available_roles[$requested_role])) {
             $selected_role = $requested_role;
-            $editor_layout = $role_layouts[$requested_role];
+            $editor_layout = (isset($role_layouts[$requested_role]) && is_array($role_layouts[$requested_role]))
+                ? $role_layouts[$requested_role]
+                : array();
         }
     }
     $tree = uaam_merge_layout_with_menu_tree($editor_layout, uaam_get_menu_tree());
