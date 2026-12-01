@@ -102,6 +102,13 @@ jobs:
           test -f wordpress.org-assets/screenshot-5.png
           test -f wordpress.org-assets/screenshot-6.png
 
+      - name: Run official Plugin Check against the Free build
+        run: |
+          set -euo pipefail
+          wp plugin install plugin-check --activate --path="$WP_PATH"
+          wp --path="$WP_PATH" --require="$WP_PATH/wp-content/plugins/plugin-check/cli.php" plugin check ua-admin-menu --format=json > "$RUNNER_TEMP/plugin-check.json"
+          cat "$RUNNER_TEMP/plugin-check.json"
+
       - name: Validate WordPress.org asset dimensions
         run: |
           python3 - <<'PY'
