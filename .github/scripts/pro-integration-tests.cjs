@@ -166,14 +166,12 @@ function findNode(nodes, id) {
     assert.equal(blockedStatus, 403, 'another administrator cannot save over a locked menu');
 
     // Release the test lock as its owner.
-    await lockForm.locator('button').click().catch(async () => {
-      await admin.page.goto(SETTINGS, { waitUntil: 'networkidle' });
-      const ownerLockForm = admin.page.locator('form').filter({
-        has: admin.page.locator('input[name="action"][value="uaam_pro_toggle_lock"]')
-      });
-      await ownerLockForm.locator('button').click();
+    await admin.page.goto(SETTINGS, { waitUntil: 'networkidle' });
+    const ownerLockForm = admin.page.locator('form').filter({
+      has: admin.page.locator('input[name="action"][value="uaam_pro_toggle_lock"]')
     });
-    await admin.page.waitForLoadState('networkidle').catch(() => {});
+    await ownerLockForm.locator('button').click();
+    await admin.page.waitForLoadState('networkidle');
     current = await state(admin.page);
     assert.equal(Number(current.lock.locked || 0), 0, 'menu lock can be released by its owner');
 
