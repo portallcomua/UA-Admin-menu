@@ -438,10 +438,12 @@ add_action('admin_post_uaam_pro_export', 'uaam_pro_export');
 function uaam_pro_import() {
     uaam_pro_post_guard('uaam_pro_import');
     uaam_pro_require_unlocked_layout();
-    $raw_input = $_POST['settings_json'] ?? '';
-    if (!is_string($raw_input)) wp_die(esc_html(uaam_text('Некоректний JSON.', 'Invalid JSON.')), '', array('response' => 400));
+    if (!isset($_POST['settings_json']) || !is_string($_POST['settings_json'])) {
+        wp_die(esc_html(uaam_text('Некоректний JSON.', 'Invalid JSON.')), '', array('response' => 400));
+    }
+    $raw_input = wp_unslash($_POST['settings_json']);
     $percent_token = 'UAAM_PERCENT_TOKEN_7F1A9C3D';
-    $raw = sanitize_textarea_field(str_replace('%', $percent_token, wp_unslash($raw_input)));
+    $raw = sanitize_textarea_field(str_replace('%', $percent_token, $raw_input));
     $raw = str_replace($percent_token, '%', $raw);
     if (strlen($raw) > 1048576) wp_die(esc_html(uaam_text('Файл налаштувань завеликий.', 'Settings file is too large.')), '', array('response' => 413));
     $data = json_decode($raw, true);
