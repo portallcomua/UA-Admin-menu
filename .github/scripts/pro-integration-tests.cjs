@@ -132,23 +132,24 @@ function findNode(nodes, id) {
     await dashboardItem.locator('.uaam-restore').click();
     assert.ok(!(await dashboardItem.getAttribute('class')).includes('uaam-hidden-item'), 'Restore brings the menu item back');
 
-    // Move an item into a group, then into another item's submenu even though
-    // Dashboard originally has no submenu of its own.
-    const dashboardHandle = admin.page.locator('#uaam-root > li[data-id="menu-dashboard"] > .uaam-row .uaam-drag');
+    // Move a real plugin menu entry into a group, then create a submenu for it
+    // by nesting it under Posts even though it originally has no submenu.
+    const qaPluginId = 'toplevel_page_qa-plugin-menu';
+    const dashboardHandle = admin.page.locator('#uaam-root > li[data-id="' + qaPluginId + '"] > .uaam-row .uaam-drag');
     const groupToggle = admin.page.locator('#uaam-root > li[data-id="group-editor-workspace"] > .uaam-row .uaam-toggle');
     if (await groupToggle.getAttribute('aria-expanded') === 'false') await groupToggle.click();
     const groupList = admin.page.locator('#uaam-root > li[data-id="group-editor-workspace"] > ul.uaam-sort-list');
     await groupList.waitFor({ state: 'visible' });
     await dashboardHandle.dragTo(groupList, { sourcePosition: { x: 8, y: 8 }, targetPosition: { x: 40, y: 12 } });
-    await admin.page.waitForFunction(() => !!document.querySelector('#uaam-root > li[data-id="group-editor-workspace"] > ul > li[data-id="menu-dashboard"]'));
+    await admin.page.waitForFunction(() => !!document.querySelector('#uaam-root > li[data-id="group-editor-workspace"] > ul > li[data-id="toplevel_page_qa-plugin-menu"]'));
 
-    const dashboardInGroup = admin.page.locator('#uaam-root > li[data-id="group-editor-workspace"] > ul > li[data-id="menu-dashboard"] > .uaam-row .uaam-drag');
+    const dashboardInGroup = admin.page.locator('#uaam-root > li[data-id="group-editor-workspace"] > ul > li[data-id="toplevel_page_qa-plugin-menu"] > .uaam-row .uaam-drag');
     const postsToggle = admin.page.locator('#uaam-root li[data-id="menu-posts"] > .uaam-row .uaam-toggle').first();
     if (await postsToggle.count() && await postsToggle.getAttribute('aria-expanded') === 'false') await postsToggle.click();
     const postsSubmenu = admin.page.locator('#uaam-root li[data-id="menu-posts"] > ul.uaam-sort-list').first();
     await postsSubmenu.waitFor({ state: 'visible' });
     await dashboardInGroup.dragTo(postsSubmenu, { sourcePosition: { x: 8, y: 8 }, targetPosition: { x: 40, y: 12 } });
-    await admin.page.waitForFunction(() => !!document.querySelector('#uaam-root li[data-id="menu-posts"] > ul > li[data-id="menu-dashboard"]'));
+    await admin.page.waitForFunction(() => !!document.querySelector('#uaam-root li[data-id="menu-posts"] > ul > li[data-id="toplevel_page_qa-plugin-menu"]'));
     await admin.page.locator('#uaam-undo').click();
     await admin.page.waitForFunction(() => !!document.querySelector('#uaam-root > li[data-id="group-editor-workspace"] > ul > li[data-id="menu-dashboard"]'));
     await admin.page.locator('#uaam-redo').click();
@@ -167,7 +168,7 @@ function findNode(nodes, id) {
     current = await state(admin.page);
     assert.ok(containsLabel(current.role_layouts.editor, 'QA Role Saved'), 'Save writes the role-specific layout');
     const postsNode = findNode(current.role_layouts.editor, 'menu-posts');
-    assert.ok(postsNode && (postsNode.children || []).some(node => node.id === 'menu-dashboard'), 'a menu item without its own submenu can be nested under another item');
+    assert.ok(postsNode && (postsNode.children || []).some(node => node.id === qaPluginId), 'a menu item without its own submenu can be nested under another item');
 
     // Save a template from the selected role and apply a different template to that role.
     const saveTemplateForm = admin.page.locator('form').filter({
