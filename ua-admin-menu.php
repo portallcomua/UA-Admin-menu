@@ -2,7 +2,7 @@
 /**
  * Plugin Name: UA Admin Menu
  * Description: Просте перетягування пунктів адміністративного меню WordPress та створення власних груп.
- * Version: 1.1.0
+ * Version: 1.1.1
  * Author: UAServer
  * Author URI: https://uaserver.pp.ua/
  * Text Domain: ua-admin-menu
@@ -12,7 +12,7 @@
  */
 if (!defined('ABSPATH')) exit;
 
-define('UAAM_VERSION', '1.1.0');
+define('UAAM_VERSION', '1.1.1');
 define('UAAM_FILE', __FILE__);
 define('UAAM_DIR', plugin_dir_path(__FILE__));
 define('UAAM_SLUG', 'ua-admin-menu');
@@ -199,7 +199,13 @@ function uaam_register_paybox_service() {
                 if (($service['description'] ?? '') !== $description) { $service['description'] = $description; $changed = true; }
                 if (($service['payment_mode'] ?? '') !== 'both') { $service['payment_mode'] = 'both'; $changed = true; }
                 if ((int) ($service['privat_konvert_term'] ?? 0) !== 9999) { $service['privat_konvert_term'] = 9999; $changed = true; }
-                if (($service['privat_konvert_identity'] ?? 'email') !== 'domain') { $service['privat_konvert_identity'] = 'domain'; $changed = true; }
+                if (!get_option('uaam_pm_domain_identity_migrated')) {
+                    if (($service['privat_konvert_identity'] ?? 'email') === 'email') {
+                        $service['privat_konvert_identity'] = 'domain';
+                        $changed = true;
+                    }
+                    update_option('uaam_pm_domain_identity_migrated', 1, false);
+                }
                 if ((int) ($service['days'] ?? 0) !== 9999) { $service['days'] = 9999; $changed = true; }
                 if (class_exists('\\UAPM\\PayBox\\UPB_Settings') && \UAPM\PayBox\UPB_Settings::get('privat_default_url') && empty($service['privat_konvert_enabled'])) {
                     $service['privat_konvert_enabled'] = 1;
