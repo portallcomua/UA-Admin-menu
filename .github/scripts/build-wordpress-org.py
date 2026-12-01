@@ -56,6 +56,11 @@ source = source.replace("""        'nonce' => wp_create_nonce('uaam_save_layout'
         'strings' => array(""",
 """        'nonce' => wp_create_nonce('uaam_save_layout'),
         'strings' => array(""")
+source = source.replace("""        'nonce' => wp_create_nonce('uaam_save_layout'),
+        'role' => $active_role_layout,
+        'dragMode' => $drag_mode ? 1 : 0,""",
+"""        'nonce' => wp_create_nonce('uaam_save_layout'),
+        'dragMode' => $drag_mode ? 1 : 0,""")
 source = source.replace("""      $.post(UAAM.ajax,{action:'uaam_save_layout',nonce:UAAM.nonce,role:UAAM.role||'',layout:JSON.stringify(serialize($('#uaam-root')))},function(r){""",
 """      $.post(UAAM.ajax,{action:'uaam_save_layout',nonce:UAAM.nonce,layout:JSON.stringify(serialize($('#uaam-root')))},function(r){""")
 source = source.replace("""    $clean = uaam_sanitize_layout($layout, 0);
