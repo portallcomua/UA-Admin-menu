@@ -20,7 +20,7 @@ if (is_readable(UAAM_DIR . 'includes/uaam-pro.php')) {
 }
 """, "")
 remove_block(
-    r"^    // PRO can define a complete menu tree for each WordPress role\..*?^    }\n(?=    \$drag_mode)",
+    r"^    // PRO can define a complete menu tree for each WordPress role\..*?^    }\n\n(?=    \$drag_mode)",
     "PRO role-specific menu layouts",
 )
 source = re.sub(r"(?m)^\s*<\?php if \(function_exists\('uaam_pro_render_tools'\)\) uaam_pro_render_tools\(\); \?>\s*\n", "", source)
