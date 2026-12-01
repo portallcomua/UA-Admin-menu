@@ -60,6 +60,22 @@ function containsLabel(nodes, label) {
     await admin.page.locator('#uaam-redo').click();
     await savedGroup.waitFor();
 
+    // Move an item into a group, then into another item's submenu even though
+    // Dashboard originally has no submenu of its own.
+    const dashboardHandle = admin.page.locator('#uaam-root > li[data-id="menu-dashboard"] > .uaam-row .uaam-drag');
+    const groupList = admin.page.locator('#uaam-root > li[data-id="group-editor-workspace"] > ul.uaam-sort-list');
+    await dashboardHandle.dragTo(groupList, { sourcePosition: { x: 8, y: 8 }, targetPosition: { x: 40, y: 12 } });
+    await admin.page.waitForFunction(() => !!document.querySelector('#uaam-root > li[data-id="group-editor-workspace"] > ul > li[data-id="menu-dashboard"]'));
+
+    const dashboardInGroup = admin.page.locator('#uaam-root > li[data-id="group-editor-workspace"] > ul > li[data-id="menu-dashboard"] > .uaam-row .uaam-drag');
+    const postsSubmenu = admin.page.locator('#uaam-root li[data-id="menu-posts"] > ul.uaam-sort-list').first();
+    await dashboardInGroup.dragTo(postsSubmenu, { sourcePosition: { x: 8, y: 8 }, targetPosition: { x: 40, y: 12 } });
+    await admin.page.waitForFunction(() => !!document.querySelector('#uaam-root li[data-id="menu-posts"] > ul > li[data-id="menu-dashboard"]'));
+    await admin.page.locator('#uaam-undo').click();
+    await admin.page.waitForFunction(() => !!document.querySelector('#uaam-root > li[data-id="group-editor-workspace"] > ul > li[data-id="menu-dashboard"]'));
+    await admin.page.locator('#uaam-redo').click();
+    await admin.page.waitForFunction(() => !!document.querySelector('#uaam-root li[data-id="menu-posts"] > ul > li[data-id="menu-dashboard"]'));
+
     const saveResponsePromise = admin.page.waitForResponse(response =>
       response.url().includes('admin-ajax.php') &&
       (response.request().postData() || '').includes('uaam_save_layout')
