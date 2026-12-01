@@ -510,6 +510,21 @@ add_action('admin_enqueue_scripts', 'uaam_enqueue_admin');
 function uaam_apply_user_layout() {
     if (!is_admin() || !is_user_logged_in()) return;
     $layout = uaam_user_layout();
+
+    // PRO can define a complete menu tree for each WordPress role.
+    // The first matching role in the user's role list wins; otherwise use
+    // the administrator's personal layout.
+    if (function_exists('uaam_pro_is_active') && uaam_pro_is_active()) {
+        $role_layouts = get_option('uaam_pro_role_layouts', array());
+        $current_user = wp_get_current_user();
+        foreach ((array) $current_user->roles as $role_slug) {
+            if (!empty($role_layouts[$role_slug]) && is_array($role_layouts[$role_slug])) {
+                $layout = $role_layouts[$role_slug];
+                break;
+            }
+        }
+    }
+
     $drag_mode = (bool) get_user_meta(get_current_user_id(), 'uaam_drag_mode', true);
     if (!$layout && !$drag_mode) return;
     $tree = uaam_get_menu_tree();
