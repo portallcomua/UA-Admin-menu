@@ -168,6 +168,16 @@ function findNode(nodes, id) {
       return response.status;
     });
     assert.equal(blockedStatus, 403, 'another administrator cannot save over a locked menu');
+    const importForm = secondAdmin.page.locator('form').filter({
+      has: secondAdmin.page.locator('input[name="action"][value="uaam_pro_import"]')
+    });
+    const blockedImportStatus = await importForm.evaluate(async form => {
+      const body = new FormData(form);
+      body.set('settings_json', JSON.stringify({ layout: [] }));
+      const response = await fetch(form.action, { method: 'POST', credentials: 'same-origin', body });
+      return response.status;
+    });
+    assert.equal(blockedImportStatus, 403, 'another administrator cannot bypass the lock by importing a menu backup');
 
     // Release the test lock as its owner.
     await admin.page.goto(SETTINGS, { waitUntil: 'networkidle' });
