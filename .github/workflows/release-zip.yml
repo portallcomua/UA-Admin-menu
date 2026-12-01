@@ -1,0 +1,123 @@
+name: Build WordPress release ZIPs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/release-zip.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ua-admin-menu-release-packages
+  cancel-in-progress: false
+
+jobs:
+  build-and-upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Select release tag
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [ "$EVENT_NAME" = "release" ] && [ -n "$EVENT_TAG" ]; then
+            TAG="$EVENT_TAG"
+          else
+            TAG="$(gh release view --json tagName --jq .tagName)"
+          fi
+          if [ -z "$TAG" ]; then
+            echo "No published GitHub Release found." >&2
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Building packages for release $TAG"
+
+      - name: Build clean WordPress and PRO packages
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+
+          # A release event builds exactly the tagged source.
+          # The first workflow-file push builds current main to populate the
+          # already-published initial release. Manual runs also build current main.
+          if [ "$EVENT_NAME" = "release" ]; then
+            git checkout "$RELEASE_TAG"
+          fi
+
+          MAIN_FILE="$(find . -maxdepth 1 -type f -name '*.php' -print -quit)"
+          if [ -z "$MAIN_FILE" ] || ! grep -qiE '^\s*\*?\s*Plugin Name:' "$MAIN_FILE"; then
+            echo "Plugin main PHP file or Plugin Name header not found in repository root." >&2
+            exit 1
+          fi
+
+          SLUG="ua-admin-menu"
+          mkdir -p build/wp/"$SLUG" build/pro/"$SLUG" dist
+
+          # Copy runtime source only. WordPress.org submission assets and
+          # repository/development files are never part of either ZIP.
+          rsync -a ./ build/wp/"$SLUG"/ \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='wordpress.org-assets/' \
+            --exclude='.wordpress-org/' \
+            --exclude='wordpress-org-assets/' \
+            --exclude='README.md' \
+            --exclude='README' \
+            --exclude='*.zip' \
+            --exclude='build/' \
+            --exclude='dist/'
+
+          rsync -a ./ build/pro/"$SLUG"/ \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='wordpress.org-assets/' \
+            --exclude='.wordpress-org/' \
+            --exclude='wordpress-org-assets/' \
+            --exclude='readme.txt' \
+            --exclude='README.md' \
+            --exclude='README' \
+            --exclude='*.zip' \
+            --exclude='build/' \
+            --exclude='dist/'
+
+          test -f "build/wp/$SLUG/$SLUG.php" || test -f "build/wp/$SLUG/ua-admin-menu.php"
+          test -f "build/pro/$SLUG/ua-admin-menu.php"
+          test ! -d "build/pro/$SLUG/wordpress.org-assets"
+          test ! -f "build/pro/$SLUG/readme.txt"
+
+          (cd build/wp && zip -qr "../../dist/ua-admin-menu.zip" "$SLUG")
+          (cd build/pro && zip -qr "../../dist/ua-admin-menu-pro.zip" "$SLUG")
+
+          # Validate the archives and their single top-level plugin directory.
+          unzip -t dist/ua-admin-menu.zip
+          unzip -t dist/ua-admin-menu-pro.zip
+          test "$(unzip -Z1 dist/ua-admin-menu.zip | cut -d/ -f1 | sort -u | wc -l)" -eq 1
+          test "$(unzip -Z1 dist/ua-admin-menu-pro.zip | cut -d/ -f1 | sort -u | wc -l)" -eq 1
+          if unzip -Z1 dist/ua-admin-menu-pro.zip | grep -qiE '(^|/)(wordpress.org-assets|\.wordpress-org|wordpress-org-assets)(/|$)|(^|/)readme\.txt$'; then
+            echo "WordPress.org-only files found in PRO archive." >&2
+            exit 1
+          fi
+
+      - name: Upload both ZIPs to the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          gh release upload "$RELEASE_TAG" \
+            dist/ua-admin-menu.zip \
+            dist/ua-admin-menu-pro.zip \
+            --clobber
