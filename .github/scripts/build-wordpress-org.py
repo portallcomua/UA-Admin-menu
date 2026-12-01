@@ -19,6 +19,10 @@ remove_block(
     "UA Pay Box integration",
 )
 remove_block(
+    r"^function uaam_register_paybox_project\(\) \{.*?^add_action\('admin_init', 'uaam_register_paybox_project', 30\);\s*",
+    "UA Project Manager project registration",
+)
+remove_block(
     r"^function uaam_render_pro_box\(\) \{.*?^\}\s*",
     "PRO purchase and license panel",
 )
@@ -34,7 +38,7 @@ remove_block(
 )
 
 forbidden = re.compile(
-    r"freemius|pay\s*box|privat\s*konvert|monetiz|uaam_register_paybox_service|"
+    r"freemius|pay\s*box|privat\s*konvert|monetiz|uaam_register_paybox_service|uaam_register_paybox_project|uapm_paybox_project_map|"
     r"uaam_github_update|uaam_plugin_info|checkout|product secret|plan id|\bPRO\b|"
     r"license service|license for",
     re.I,
