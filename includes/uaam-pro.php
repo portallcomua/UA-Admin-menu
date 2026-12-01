@@ -62,7 +62,7 @@ function uaam_pro_can_edit_layout() {
 
 function uaam_pro_require_unlocked_layout() {
     if (!uaam_pro_can_edit_layout()) {
-        wp_die(esc_html(uaam_text('Структуру меню заблоковано іншим адміністратором.', 'The menu structure is locked by another administrator.')), 403);
+        wp_die(esc_html(uaam_text('Структуру меню заблоковано іншим адміністратором.', 'The menu structure is locked by another administrator.')), '', array('response' => 403));
     }
 }
 
@@ -266,9 +266,9 @@ function uaam_pro_apply_role_rules() {
 add_action('admin_menu', 'uaam_pro_apply_role_rules', 99999);
 
 function uaam_pro_post_guard($action) {
-    if (!current_user_can('manage_options')) wp_die('Forbidden', 403);
+    if (!current_user_can('manage_options')) wp_die('Forbidden', '', array('response' => 403));
     check_admin_referer($action);
-    if (!uaam_pro_is_active()) wp_die(esc_html(uaam_text('Потрібна активна ліцензія PRO.', 'An active PRO license is required.')), 403);
+    if (!uaam_pro_is_active()) wp_die(esc_html(uaam_text('Потрібна активна ліцензія PRO.', 'An active PRO license is required.')), '', array('response' => 403));
 }
 function uaam_pro_redirect() {
     $url = admin_url('options-general.php?page=' . UAAM_SLUG);
@@ -284,9 +284,9 @@ function uaam_pro_save_role_layout() {
     uaam_pro_require_unlocked_layout();
     $role = sanitize_key(wp_unslash($_POST['role'] ?? ''));
     $roles = uaam_pro_roles();
-    if (!$role || !isset($roles[$role])) wp_die(esc_html(uaam_text('Невідома роль WordPress.', 'Unknown WordPress role.')), 400);
+    if (!$role || !isset($roles[$role])) wp_die(esc_html(uaam_text('Невідома роль WordPress.', 'Unknown WordPress role.')), '', array('response' => 400));
     $layout = uaam_user_layout();
-    if (!$layout) wp_die(esc_html(uaam_text('Спочатку збережіть структуру в основному редакторі.', 'Save a layout in the main editor first.')), 400);
+    if (!$layout) wp_die(esc_html(uaam_text('Спочатку збережіть структуру в основному редакторі.', 'Save a layout in the main editor first.')), '', array('response' => 400));
     $layouts = get_option('uaam_pro_role_layouts', array());
     $layouts[$role] = uaam_sanitize_layout($layout, 0);
     update_option('uaam_pro_role_layouts', $layouts, false);
@@ -439,12 +439,12 @@ function uaam_pro_import() {
     uaam_pro_post_guard('uaam_pro_import');
     uaam_pro_require_unlocked_layout();
     $raw_input = $_POST['settings_json'] ?? '';
-    if (!is_string($raw_input)) wp_die(esc_html(uaam_text('Некоректний JSON.', 'Invalid JSON.')), 400);
+    if (!is_string($raw_input)) wp_die(esc_html(uaam_text('Некоректний JSON.', 'Invalid JSON.')), '', array('response' => 400));
     // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- The JSON is decoded and every imported field is validated and sanitized below.
     $raw = wp_check_invalid_utf8(wp_unslash($raw_input), true);
-    if (strlen($raw) > 1048576) wp_die(esc_html(uaam_text('Файл налаштувань завеликий.', 'Settings file is too large.')), 413);
+    if (strlen($raw) > 1048576) wp_die(esc_html(uaam_text('Файл налаштувань завеликий.', 'Settings file is too large.')), '', array('response' => 413));
     $data = json_decode($raw, true);
-    if (!is_array($data) || !isset($data['layout']) || !is_array($data['layout'])) wp_die(esc_html(uaam_text('Некоректний JSON налаштувань.', 'Invalid settings JSON.')), 400);
+    if (!is_array($data) || !isset($data['layout']) || !is_array($data['layout'])) wp_die(esc_html(uaam_text('Некоректний JSON налаштувань.', 'Invalid settings JSON.')), '', array('response' => 400));
     update_user_meta(get_current_user_id(), 'uaam_menu_layout', uaam_sanitize_layout($data['layout'], 0));
 
     // Imported settings are untrusted input: validate each PRO data set
@@ -525,7 +525,7 @@ function uaam_pro_save_user_hidden() {
     uaam_pro_post_guard('uaam_pro_save_user_hidden');
     uaam_pro_require_unlocked_layout();
     $user_id = absint($_POST['user_id'] ?? 0);
-    if (!$user_id || !get_user_by('id', $user_id)) wp_die('Invalid user', 400);
+    if (!$user_id || !get_user_by('id', $user_id)) wp_die('Invalid user', '', array('response' => 400));
     $hidden = array_values(array_unique(array_map('uaam_sanitize_menu_id', (array) wp_unslash($_POST['hidden_ids'] ?? array()))));
     $map = get_option('uaam_pro_user_hidden', array());
     $map[$user_id] = $hidden;
@@ -549,7 +549,7 @@ function uaam_pro_toggle_lock() {
     if (!empty($lock['locked'])) {
         $owner_id = (int) ($lock['owner'] ?? 0);
         if ($owner_id !== get_current_user_id() && get_user_by('id', $owner_id)) {
-            wp_die(esc_html(uaam_text('Меню заблоковано іншим адміністратором. Лише власник блокування може його зняти.', 'The menu is locked by another administrator. Only the lock owner can release it.')), 403);
+            wp_die(esc_html(uaam_text('Меню заблоковано іншим адміністратором. Лише власник блокування може його зняти.', 'The menu is locked by another administrator. Only the lock owner can release it.')), '', array('response' => 403));
         }
         update_option('uaam_pro_menu_lock', array('locked' => 0, 'owner' => 0), false);
     } else {
