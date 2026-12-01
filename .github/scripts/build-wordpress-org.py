@@ -19,6 +19,61 @@ if (is_readable(UAAM_DIR . 'includes/uaam-pro.php')) {
     require_once UAAM_DIR . 'includes/uaam-pro.php';
 }
 """, "")
+
+# Strip PRO-only role-layout editing from the Free source.
+source = source.replace("""    $selected_role = '';
+    $editor_layout = uaam_user_layout();
+    if (function_exists('uaam_pro_is_active') && uaam_pro_is_active()) {
+        $requested_role = isset($_GET['uaam_edit_role']) ? sanitize_key(wp_unslash($_GET['uaam_edit_role'])) : '';
+        $available_roles = function_exists('uaam_pro_roles') ? uaam_pro_roles() : array();
+        $role_layouts = get_option('uaam_pro_role_layouts', array());
+        if ($requested_role !== '' && isset($available_roles[$requested_role], $role_layouts[$requested_role]) && is_array($role_layouts[$requested_role])) {
+            $selected_role = $requested_role;
+            $editor_layout = $role_layouts[$requested_role];
+        }
+    }
+    $tree = uaam_merge_layout_with_menu_tree($editor_layout, uaam_get_menu_tree());""",
+"""    $tree = uaam_merge_layout_with_menu_tree(uaam_user_layout(), uaam_get_menu_tree());""")
+source = source.replace("""      <?php if (function_exists('uaam_pro_is_active') && uaam_pro_is_active()) : ?>
+        <form method="get" class="uaam-layout-scope">
+          <input type="hidden" name="page" value="<?php echo esc_attr(UAAM_SLUG); ?>">
+          <label for="uaam-edit-role"><strong><?php echo esc_html(uaam_text('Редагувати меню для:', 'Edit menu for:')); ?></strong></label>
+          <select id="uaam-edit-role" name="uaam_edit_role" onchange="this.form.submit()">
+            <option value=""><?php echo esc_html(uaam_text('Мій особистий макет', 'My personal layout')); ?></option>
+            <?php foreach ($available_roles as $role_slug => $role_data) : ?>
+              <option value="<?php echo esc_attr($role_slug); ?>" <?php selected($selected_role, $role_slug); ?>><?php echo esc_html(translate_user_role($role_data['name'])); ?></option>
+            <?php endforeach; ?>
+          </select>
+          <?php if ($selected_role !== '') : ?>
+            <p class="description"><?php echo esc_html(uaam_text('Зміни застосовуватимуться до всіх користувачів із цією роллю.', 'Changes will apply to all users with this role.')); ?></p>
+          <?php endif; ?>
+        </form>
+      <?php endif; ?>
+      <p><?php echo esc_html($selected_role !== '' ? uaam_text('Перетягуйте пункти мишкою. Зміни стосуватимуться вибраної ролі.', 'Drag items to arrange the selected role menu.') : uaam_text('Перетягуйте пункти мишкою. Перетягніть пункт у заголовок, щоб зробити його підпунктом. Зміни застосовуються лише до вашого облікового запису.', 'Drag items to reorder them. Drop an item into a heading to make it a submenu item. Changes apply only to your user account.')); ?></p>""",
+"""      <p><?php echo esc_html(uaam_text('Перетягуйте пункти мишкою. Перетягніть пункт у заголовок, щоб зробити його підпунктом. Зміни застосовуються лише до вашого облікового запису.', 'Drag items to reorder them. Drop an item into a heading to make it a submenu item. Changes apply only to your user account.')); ?></p>""")
+source = source.replace("""        'nonce' => wp_create_nonce('uaam_save_layout'),
+        'role' => (isset($_GET['uaam_edit_role']) ? sanitize_key(wp_unslash($_GET['uaam_edit_role'])) : ''),
+        'strings' => array(""",
+"""        'nonce' => wp_create_nonce('uaam_save_layout'),
+        'strings' => array(""")
+source = source.replace("""      $.post(UAAM.ajax,{action:'uaam_save_layout',nonce:UAAM.nonce,role:UAAM.role||'',layout:JSON.stringify(serialize($('#uaam-root')))},function(r){""",
+"""      $.post(UAAM.ajax,{action:'uaam_save_layout',nonce:UAAM.nonce,layout:JSON.stringify(serialize($('#uaam-root')))},function(r){""")
+source = source.replace("""    $clean = uaam_sanitize_layout($layout, 0);
+    $role = isset($_POST['role']) ? sanitize_key(wp_unslash($_POST['role'])) : '';
+    if ($role !== '') {
+        if (!function_exists('uaam_pro_is_active') || !uaam_pro_is_active() || !function_exists('uaam_pro_roles')) {
+            wp_send_json_error(array('message' => 'pro_required'), 403);
+        }
+        $roles = uaam_pro_roles();
+        if (!isset($roles[$role])) wp_send_json_error(array('message' => 'invalid_role'), 400);
+        $role_layouts = get_option('uaam_pro_role_layouts', array());
+        $role_layouts[$role] = $clean;
+        update_option('uaam_pro_role_layouts', $role_layouts, false);
+    } else {
+        update_user_meta(get_current_user_id(), 'uaam_menu_layout', $clean);
+    }""",
+"""    $clean = uaam_sanitize_layout($layout, 0);
+    update_user_meta(get_current_user_id(), 'uaam_menu_layout', $clean);""")
 remove_block(
     r"^    // PRO can define a complete menu tree for each WordPress role\..*?^    }\n\n(?=    \$drag_mode)",
     "PRO role-specific menu layouts",
@@ -55,7 +110,7 @@ remove_block(
 forbidden = re.compile(
     r"freemius|pay\s*box|privat\s*konvert|monetiz|uaam_register_paybox_service|uaam_register_paybox_project|uapm_paybox_project_map|"
     r"uaam_github_update|uaam_plugin_info|checkout|product secret|plan id|\bPRO\b|"
-    r"license service|license for",
+    r"license service|license for|uaam_pro_|uaam_edit_role|uaam_pro_role_layouts|role_layouts",
     re.I,
 )
 hits = [f"{n}: {line.strip()}" for n, line in enumerate(source.splitlines(), 1) if forbidden.search(line)]
