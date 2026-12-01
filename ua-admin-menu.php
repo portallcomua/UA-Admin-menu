@@ -241,7 +241,7 @@ function uaam_sanitize_layout($nodes, $depth) {
         $label = sanitize_text_field($node['label'] ?? '');
         if ($type === 'item' && $id === '') continue;
         if ($type === 'group' && $label === '') $label = uaam_text('Група', 'Group');
-        if ($type === 'group' && ($id === '' || strpos($id, 'group-') !== 0)) $id = 'group-' . wp_generate_uuid4();
+        if ($type === 'group' && ($id === '' || $id === 'group-new' || strpos($id, 'group-') !== 0)) $id = 'group-' . wp_generate_uuid4();
         $out[] = array(
             'id' => $id,
             'label' => $label,
