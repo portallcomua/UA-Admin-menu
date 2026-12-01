@@ -75,6 +75,31 @@ function uaam_pro_render_tools() {
     $tree = function_exists('uaam_get_menu_tree') ? uaam_get_menu_tree() : array();
     $roles = uaam_pro_roles();
     echo '<div class="uaam-pro-tools" id="uaam-pro-tools"><h2>' . esc_html(uaam_text('Розширені налаштування PRO', 'PRO advanced settings')) . '</h2>';
+
+    // Store a complete menu arrangement for a selected role. This is distinct
+    // from the role visibility rules below.
+    $role_layouts = get_option('uaam_pro_role_layouts', array());
+    echo '<section class="uaam-pro-section"><h3>' . esc_html(uaam_text('Окрема структура меню для ролі', 'Separate menu layout for a role')) . '</h3>';
+    echo '<p>' . esc_html(uaam_text('Спочатку збережіть потрібну структуру в основному редакторі, потім виберіть роль і призначте їй цю структуру.', 'First save the desired layout in the main editor, then select a role and assign that layout to it.')) . '</p>';
+    echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_save_role_layout">';
+    wp_nonce_field('uaam_pro_save_role_layout');
+    echo '<select name="role" required>';
+    foreach ($roles as $role_slug => $role_data) {
+        echo '<option value="' . esc_attr($role_slug) . '">' . esc_html(translate_user_role($role_data['name'])) . '</option>';
+    }
+    echo '</select> <button class="button button-primary">' . esc_html(uaam_text('Призначити поточне меню цій ролі', 'Assign current menu to this role')) . '</button></form>';
+    if ($role_layouts) {
+        echo '<ul>';
+        foreach ($role_layouts as $role_slug => $role_layout) {
+            $role_name = isset($roles[$role_slug]['name']) ? translate_user_role($roles[$role_slug]['name']) : $role_slug;
+            echo '<li>' . esc_html($role_name) . ' — <form class="uaam-inline-form" method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_delete_role_layout"><input type="hidden" name="role" value="' . esc_attr($role_slug) . '">';
+            wp_nonce_field('uaam_pro_delete_role_layout');
+            echo '<button class="button-link-delete">' . esc_html(uaam_text('Видалити структуру ролі', 'Remove role layout')) . '</button></form></li>';
+        }
+        echo '</ul>';
+    }
+    echo '</section>';
+
     echo '<section class="uaam-pro-section"><h3>' . esc_html(uaam_text('Доступ до пунктів меню за ролями', 'Menu access by role')) . '</h3>';
     echo '<p>' . esc_html(uaam_text('Якщо для пункту не вибрано ролі, він доступний усім ролям, яким його дозволяє WordPress.', 'If no roles are selected, the item remains available to all roles permitted by WordPress.')) . '</p>';
     echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_save_roles">';
@@ -235,6 +260,30 @@ function uaam_pro_redirect() {
     wp_safe_redirect(admin_url('options-general.php?page=' . UAAM_SLUG . '#uaam-pro-tools'));
     exit;
 }
+function uaam_pro_save_role_layout() {
+    uaam_pro_post_guard('uaam_pro_save_role_layout');
+    $role = sanitize_key(wp_unslash($_POST['role'] ?? ''));
+    $roles = uaam_pro_roles();
+    if (!$role || !isset($roles[$role])) wp_die(esc_html(uaam_text('Невідома роль WordPress.', 'Unknown WordPress role.')), 400);
+    $layout = uaam_user_layout();
+    if (!$layout) wp_die(esc_html(uaam_text('Спочатку збережіть структуру в основному редакторі.', 'Save a layout in the main editor first.')), 400);
+    $layouts = get_option('uaam_pro_role_layouts', array());
+    $layouts[$role] = uaam_sanitize_layout($layout, 0);
+    update_option('uaam_pro_role_layouts', $layouts, false);
+    uaam_pro_redirect();
+}
+add_action('admin_post_uaam_pro_save_role_layout', 'uaam_pro_save_role_layout');
+
+function uaam_pro_delete_role_layout() {
+    uaam_pro_post_guard('uaam_pro_delete_role_layout');
+    $role = sanitize_key(wp_unslash($_POST['role'] ?? ''));
+    $layouts = get_option('uaam_pro_role_layouts', array());
+    unset($layouts[$role]);
+    update_option('uaam_pro_role_layouts', $layouts, false);
+    uaam_pro_redirect();
+}
+add_action('admin_post_uaam_pro_delete_role_layout', 'uaam_pro_delete_role_layout');
+
 function uaam_pro_save_roles() {
     uaam_pro_post_guard('uaam_pro_save_roles');
     $in = isset($_POST['rules']) ? wp_unslash($_POST['rules']) : array();
@@ -372,7 +421,10 @@ add_action('admin_footer', function() {
 function uaam_pro_toggle_lock() {
     uaam_pro_post_guard('uaam_pro_toggle_lock');
     $lock = get_option('uaam_pro_menu_lock', array());
-    if (!empty($lock['locked']) && (int) ($lock['owner'] ?? 0) === get_current_user_id()) {
+    if (!empty($lock['locked'])) {
+        if ((int) ($lock['owner'] ?? 0) !== get_current_user_id()) {
+            wp_die(esc_html(uaam_text('Меню заблоковано іншим адміністратором. Лише власник блокування може його зняти.', 'The menu is locked by another administrator. Only the lock owner can release it.')), 403);
+        }
         update_option('uaam_pro_menu_lock', array('locked' => 0, 'owner' => 0), false);
     } else {
         update_option('uaam_pro_menu_lock', array('locked' => 1, 'owner' => get_current_user_id(), 'time' => time()), false);
