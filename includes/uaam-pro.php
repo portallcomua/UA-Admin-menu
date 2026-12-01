@@ -168,7 +168,7 @@ function uaam_pro_render_tools() {
     echo '</section>';
 
     echo '<section class="uaam-pro-section"><h3>' . esc_html(uaam_text('Шаблони меню', 'Menu templates')) . '</h3>';
-    echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_save_template">';
+    echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_save_template"><input type="hidden" name="role" value="' . esc_attr(isset($_GET['uaam_edit_role']) ? sanitize_key(wp_unslash($_GET['uaam_edit_role'])) : '') . '">';
     wp_nonce_field('uaam_pro_save_template');
     echo '<input required name="template_name" type="text" class="regular-text" placeholder="' . esc_attr(uaam_text('Назва шаблону', 'Template name')) . '"> <button class="button">' . esc_html(uaam_text('Зберегти поточне меню як шаблон', 'Save current layout as template')) . '</button></form>';
     if ($templates) {
@@ -344,8 +344,13 @@ function uaam_pro_save_template() {
     uaam_pro_post_guard('uaam_pro_save_template');
     $name = sanitize_text_field(wp_unslash($_POST['template_name'] ?? ''));
     if ($name) {
+        $layout = uaam_user_layout();
+        $role = sanitize_key(wp_unslash($_POST['role'] ?? ''));
+        $role_layouts = get_option('uaam_pro_role_layouts', array());
+        $roles = uaam_pro_roles();
+        if ($role !== '' && isset($roles[$role], $role_layouts[$role]) && is_array($role_layouts[$role])) $layout = $role_layouts[$role];
         $templates = get_option('uaam_pro_templates', array());
-        $templates['tpl_' . wp_generate_password(8, false, false)] = array('name' => $name, 'layout' => uaam_user_layout());
+        $templates['tpl_' . wp_generate_password(8, false, false)] = array('name' => $name, 'layout' => uaam_sanitize_layout($layout, 0));
         update_option('uaam_pro_templates', $templates, false);
     }
     uaam_pro_redirect();
