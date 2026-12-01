@@ -272,6 +272,7 @@ function uaam_render_pro_box() {
         echo call_user_func($buy_button, $service_id, uaam_text('Купити PRO — $9.99', 'Buy PRO — $9.99'), 'uaam-pro-buy');
     }
     echo '</div>';
+    echo '<p class="description">' . esc_html(uaam_text('Під час першої активації увійдіть під обліковим записом покупця. Ліцензія прив’язується до цього домену; інші адміністратори цього сайту також отримають PRO. Локальна копія працює з тим самим email покупця.', 'For the first activation, sign in with the purchaser account. The license is bound to this domain; other administrators on this site also receive PRO. The local copy works with the same purchaser email.')) . '</p>';
 }
 
 function uaam_register_paybox_service() {
