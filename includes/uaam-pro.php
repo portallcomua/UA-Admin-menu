@@ -438,7 +438,10 @@ add_action('admin_post_uaam_pro_export', 'uaam_pro_export');
 function uaam_pro_import() {
     uaam_pro_post_guard('uaam_pro_import');
     uaam_pro_require_unlocked_layout();
-    $raw = isset($_POST['settings_json']) ? sanitize_textarea_field(wp_unslash($_POST['settings_json'])) : '';
+    $raw_input = $_POST['settings_json'] ?? '';
+    if (!is_string($raw_input)) wp_die(esc_html(uaam_text('Некоректний JSON.', 'Invalid JSON.')), 400);
+    // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- The JSON is decoded and every imported field is validated and sanitized below.
+    $raw = wp_check_invalid_utf8(wp_unslash($raw_input), true);
     if (strlen($raw) > 1048576) wp_die(esc_html(uaam_text('Файл налаштувань завеликий.', 'Settings file is too large.')), 413);
     $data = json_decode($raw, true);
     if (!is_array($data) || !isset($data['layout']) || !is_array($data['layout'])) wp_die(esc_html(uaam_text('Некоректний JSON налаштувань.', 'Invalid settings JSON.')), 400);
