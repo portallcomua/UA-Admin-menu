@@ -127,6 +127,15 @@ function findNode(nodes, id) {
     await admin.page.locator('#uaam-undo').click();
     await savedGroup.waitFor();
 
+    const savedGroupId = await savedGroupItem.getAttribute('data-id');
+    const firstRootId = await admin.page.locator('#uaam-root > li').first().getAttribute('data-id');
+    assert.notEqual(firstRootId, savedGroupId, 'new group starts below the existing group');
+    await savedGroupItem.locator('.uaam-row .uaam-drag').dragTo(admin.page.locator('#uaam-root'), {
+      sourcePosition: { x: 8, y: 8 },
+      targetPosition: { x: 40, y: 5 }
+    });
+    await admin.page.waitForFunction(id => document.querySelector('#uaam-root')?.firstElementChild?.getAttribute('data-id') === id, savedGroupId);
+
     const dashboardItem = admin.page.locator('#uaam-root > li[data-id="menu-dashboard"]');
     await dashboardItem.locator('.uaam-delete').click();
     assert.ok((await dashboardItem.getAttribute('class')).includes('uaam-hidden-item'), 'Delete hides a regular menu item');
@@ -168,6 +177,7 @@ function findNode(nodes, id) {
     await admin.page.waitForTimeout(1100);
     current = await state(admin.page);
     assert.ok(containsLabel(current.role_layouts.editor, 'QA Role Saved'), 'Save writes the role-specific layout');
+    assert.equal(current.role_layouts.editor[0].id, savedGroupId, 'group order is saved and restored');
     const postsNode = findNode(current.role_layouts.editor, 'menu-posts');
     assert.ok(postsNode && (postsNode.children || []).some(node => node.id === qaPluginId), 'a menu item without its own submenu can be nested under another item');
 
