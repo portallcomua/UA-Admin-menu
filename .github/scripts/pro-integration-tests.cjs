@@ -81,12 +81,18 @@ function findNode(nodes, id) {
     // Move an item into a group, then into another item's submenu even though
     // Dashboard originally has no submenu of its own.
     const dashboardHandle = admin.page.locator('#uaam-root > li[data-id="menu-dashboard"] > .uaam-row .uaam-drag');
+    const groupToggle = admin.page.locator('#uaam-root > li[data-id="group-editor-workspace"] > .uaam-row .uaam-toggle');
+    if (await groupToggle.getAttribute('aria-expanded') === 'false') await groupToggle.click();
     const groupList = admin.page.locator('#uaam-root > li[data-id="group-editor-workspace"] > ul.uaam-sort-list');
+    await groupList.waitFor({ state: 'visible' });
     await dashboardHandle.dragTo(groupList, { sourcePosition: { x: 8, y: 8 }, targetPosition: { x: 40, y: 12 } });
     await admin.page.waitForFunction(() => !!document.querySelector('#uaam-root > li[data-id="group-editor-workspace"] > ul > li[data-id="menu-dashboard"]'));
 
     const dashboardInGroup = admin.page.locator('#uaam-root > li[data-id="group-editor-workspace"] > ul > li[data-id="menu-dashboard"] > .uaam-row .uaam-drag');
+    const postsToggle = admin.page.locator('#uaam-root li[data-id="menu-posts"] > .uaam-row .uaam-toggle').first();
+    if (await postsToggle.count() && await postsToggle.getAttribute('aria-expanded') === 'false') await postsToggle.click();
     const postsSubmenu = admin.page.locator('#uaam-root li[data-id="menu-posts"] > ul.uaam-sort-list').first();
+    await postsSubmenu.waitFor({ state: 'visible' });
     await dashboardInGroup.dragTo(postsSubmenu, { sourcePosition: { x: 8, y: 8 }, targetPosition: { x: 40, y: 12 } });
     await admin.page.waitForFunction(() => !!document.querySelector('#uaam-root li[data-id="menu-posts"] > ul > li[data-id="menu-dashboard"]'));
     await admin.page.locator('#uaam-undo').click();
