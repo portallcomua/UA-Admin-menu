@@ -19,7 +19,7 @@ if (is_readable(UAAM_DIR . 'includes/uaam-pro.php')) {
     require_once UAAM_DIR . 'includes/uaam-pro.php';
 }
 """, "")
-source = source.replace("      <?php if (function_exists('uaam_pro_render_tools')) uaam_pro_render_tools(); ?>\\n", "")
+source = re.sub(r"(?m)^\\s*<\\?php if \\(function_exists\\('uaam_pro_render_tools'\\)\\) uaam_pro_render_tools\\(\\); \\?>\\s*\\n", "", source)
 source = re.sub(
     r"(?ms)^    if \(function_exists\('uaam_pro_can_edit_layout'\).*?^    \}\\n",
     "",
