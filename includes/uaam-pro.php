@@ -311,7 +311,7 @@ function uaam_pro_save_roles() {
     $in = isset($_POST['rules']) ? wp_unslash($_POST['rules']) : array();
     $out = array();
     foreach ((array) $in as $id => $rule) {
-        $id = sanitize_text_field($id);
+        $id = uaam_sanitize_menu_id($id);
         $roles = array_values(array_intersect(array_map('sanitize_key', (array) ($rule['roles'] ?? array())), array_keys(uaam_pro_roles())));
         if ($id !== '') $out[$id] = array('roles' => $roles);
     }
@@ -423,7 +423,7 @@ function uaam_pro_export() {
         $user_hidden_export[$key] = array(
             'user_login' => $user->user_login,
             'user_email' => $user->user_email,
-            'hidden_ids' => array_values(array_unique(array_map('sanitize_text_field', (array) $ids)))
+            'hidden_ids' => array_values(array_unique(array_map('uaam_sanitize_menu_id', (array) $ids)))
         );
     }
     $data = array('version' => UAAM_VERSION, 'layout' => uaam_user_layout(), 'role_layouts' => get_option('uaam_pro_role_layouts', array()), 'role_rules' => get_option('uaam_pro_role_rules', array()), 'custom_links' => get_option('uaam_pro_custom_links', array()), 'templates' => get_option('uaam_pro_templates', array()), 'user_hidden' => $user_hidden_export);
@@ -462,7 +462,7 @@ function uaam_pro_import() {
 
     $role_rules = array();
     foreach ((array) ($data['role_rules'] ?? array()) as $id => $rule) {
-        $id = sanitize_text_field($id);
+        $id = uaam_sanitize_menu_id($id);
         if ($id === '' || !is_array($rule)) continue;
         $allowed = array_values(array_intersect(array_map('sanitize_key', (array) ($rule['roles'] ?? array())), $valid_roles));
         if ($allowed) $role_rules[$id] = array('roles' => $allowed);
@@ -512,7 +512,7 @@ function uaam_pro_import() {
             $ids = $entry;
         }
         if (!$user) continue;
-        $user_hidden[(int) $user->ID] = array_values(array_unique(array_map('sanitize_text_field', (array) $ids)));
+        $user_hidden[(int) $user->ID] = array_values(array_unique(array_map('uaam_sanitize_menu_id', (array) $ids)));
     }
     update_option('uaam_pro_user_hidden', $user_hidden, false);
 
@@ -526,7 +526,7 @@ function uaam_pro_save_user_hidden() {
     uaam_pro_require_unlocked_layout();
     $user_id = absint($_POST['user_id'] ?? 0);
     if (!$user_id || !get_user_by('id', $user_id)) wp_die('Invalid user', 400);
-    $hidden = array_values(array_unique(array_map('sanitize_text_field', (array) wp_unslash($_POST['hidden_ids'] ?? array()))));
+    $hidden = array_values(array_unique(array_map('uaam_sanitize_menu_id', (array) wp_unslash($_POST['hidden_ids'] ?? array()))));
     $map = get_option('uaam_pro_user_hidden', array());
     $map[$user_id] = $hidden;
     update_option('uaam_pro_user_hidden', $map, false);
