@@ -88,7 +88,7 @@ function uaam_pro_render_tools() {
     // from the role visibility rules below.
     $role_layouts = get_option('uaam_pro_role_layouts', array());
     echo '<section class="uaam-pro-section"><h3>' . esc_html(uaam_text('Окрема структура меню для ролі', 'Separate menu layout for a role')) . '</h3>';
-    echo '<p>' . esc_html(uaam_text('Спочатку збережіть потрібну структуру в основному редакторі, потім виберіть роль і призначте їй цю структуру.', 'First save the desired layout in the main editor, then select a role and assign that layout to it.')) . '</p>';
+    echo '<p>' . esc_html(uaam_text('Можна призначити поточний особистий макет ролі або вибрати роль у редакторі меню вище й редагувати її структуру безпосередньо.', 'Assign your current personal layout to a role, or select a role in the menu editor above and edit that role layout directly.')) . '</p>';
     echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_save_role_layout">';
     wp_nonce_field('uaam_pro_save_role_layout');
     echo '<select name="role" required>';
