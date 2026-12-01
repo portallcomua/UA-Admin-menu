@@ -81,6 +81,14 @@ function findNode(nodes, id) {
     let current = await state(admin.page);
     assert.ok(Object.values(current.custom_links).some(link => link.label === 'QA Added Link' && Number(link.new_tab) === 1), 'custom link form saves URL, icon and new-tab option');
 
+    editor = await login(browser, 'editoruser', 'uaam-test-password');
+    await editor.page.goto(BASE + '/wp-admin/index.php', { waitUntil: 'networkidle' });
+    const addedLink = editor.page.locator('#adminmenu a[href*="uaam-custom-"]', { hasText: 'QA Added Link' });
+    await addedLink.waitFor();
+    assert.equal(await addedLink.getAttribute('target'), '_blank', 'new custom link is visible to the allowed role and opens in a new tab');
+    await editor.context.close();
+    editor = null;
+
     await admin.page.goto(SETTINGS + '&uaam_edit_role=editor', { waitUntil: 'networkidle' });
     assert.equal(await admin.page.locator('#uaam-edit-role').inputValue(), 'editor', 'selected role remains available after returning to its editor');
 
