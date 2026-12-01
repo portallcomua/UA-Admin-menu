@@ -937,16 +937,40 @@ function uaam_github_update($transient) {
     $plugin = plugin_basename(UAAM_FILE);
     $response = get_transient('uaam_github_release');
     if (false === $response) {
-        $request = wp_remote_get('https://api.github.com/repos/portallcomua/UA-Admin-menu/releases/latest', array(
+        // Resolve the latest release through GitHub's normal redirect instead
+        // of the rate-limited REST API.
+        $request = wp_remote_get('https://github.com/portallcomua/UA-Admin-menu/releases/latest', array(
             'timeout' => 8,
-            'headers' => array('Accept' => 'application/vnd.github+json', 'User-Agent' => 'UA-Admin-Menu-WordPress-Updater')
+            'redirection' => 0,
+            'headers' => array('User-Agent' => 'UA-Admin-Menu-WordPress-Updater', 'Accept' => 'text/html')
         ));
-        if (is_wp_error($request) || wp_remote_retrieve_response_code($request) !== 200) return $transient;
-        $response = json_decode(wp_remote_retrieve_body($request), true);
-        if (!is_array($response) || empty($response['tag_name'])) return $transient;
-        set_transient('uaam_github_release', $response, 6 * HOUR_IN_SECONDS);
+        if (is_wp_error($request)) return $transient;
+
+        $version = '';
+        $location = wp_remote_retrieve_header($request, 'location');
+        if (is_string($location) && preg_match('~/releases/tag/v?(\\d+\\.\\d+\\.\\d+)~i', $location, $match)) {
+            $version = $match[1];
+        }
+        if ('' === $version) {
+            $body = wp_remote_retrieve_body($request);
+            if (preg_match('~/releases/tag/v?(\\d+\\.\\d+\\.\\d+)~i', $body, $match)) {
+                $version = $match[1];
+            }
+        }
+        if ('' === $version) return $transient;
+
+        // Do not advertise an update until the permanent PRO package URL exists.
+        $asset_check = wp_remote_head('https://github.com/portallcomua/UA-Admin-menu/releases/latest/download/ua-admin-menu-pro.zip', array(
+            'timeout' => 8,
+            'redirection' => 5,
+            'headers' => array('User-Agent' => 'UA-Admin-Menu-WordPress-Updater')
+        ));
+        if (is_wp_error($asset_check) || 200 !== (int) wp_remote_retrieve_response_code($asset_check)) return $transient;
+
+        $response = array('tag_name' => 'v' . $version);
+        set_transient('uaam_github_release', $response, 30 * MINUTE_IN_SECONDS);
     }
-    $version = ltrim(sanitize_text_field($response['tag_name']), 'vV');
+    $version = ltrim(sanitize_text_field($response['tag_name'] ?? ''), 'vV');
     if (version_compare($version, UAAM_VERSION, '>')) {
         $package = 'https://github.com/portallcomua/UA-Admin-menu/releases/latest/download/ua-admin-menu-pro.zip';
         $transient->response[$plugin] = (object) array(
