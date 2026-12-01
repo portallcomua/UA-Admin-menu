@@ -570,13 +570,19 @@ add_action('admin_enqueue_scripts', 'uaam_apply_user_layout', 100);
 
 function uaam_filter_layout($nodes, $valid) {
     $out = array();
+    if (!is_array($nodes)) return $out;
     foreach ($nodes as $n) {
         if (!is_array($n)) continue;
-        $type = $n['type'] ?? 'item';
+        $type = ($n['type'] ?? 'item') === 'group' ? 'group' : 'item';
         if ($type === 'item' && empty($valid[$n['id']])) continue;
         $children = uaam_filter_layout($n['children'] ?? array(), $valid);
-        if ($type === 'group' && !$children) continue;
-        $out[] = array('id' => $n['id'], 'type' => $type, 'label' => $n['label'] ?? '', 'children' => $children);
+        $out[] = array(
+            'id' => $n['id'] ?? '',
+            'type' => $type,
+            'label' => $n['label'] ?? '',
+            'hidden' => ($type === 'item' && !empty($n['hidden'])) ? 1 : 0,
+            'children' => $children
+        );
     }
     return $out;
 }
