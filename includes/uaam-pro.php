@@ -128,7 +128,13 @@ function uaam_pro_render_tools() {
     if ($links) {
         echo '<ul class="uaam-pro-links">';
         foreach ($links as $key => $link) {
-            echo '<li><span class="dashicons ' . esc_attr($link['icon'] ?? 'dashicons-admin-links') . '"></span> ' . esc_html($link['label'] ?? '') . ' <code>' . esc_html($link['url'] ?? '') . '</code> <form class="uaam-inline-form" method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_delete_link"><input type="hidden" name="key" value="' . esc_attr($key) . '">';
+            echo '<li><span class="dashicons ' . esc_attr($link['icon'] ?? 'dashicons-admin-links') . '"></span> <strong>' . esc_html($link['label'] ?? '') . '</strong><form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_update_link"><input type="hidden" name="key" value="' . esc_attr($key) . '">';
+            wp_nonce_field('uaam_pro_update_link');
+            echo '<p><input name="label" required class="regular-text" value="' . esc_attr($link['label'] ?? '') . '"> <input name="url" type="url" required class="regular-text" value="' . esc_attr($link['url'] ?? '') . '"></p>';
+            echo '<p><input name="icon" class="regular-text" value="' . esc_attr($link['icon'] ?? 'dashicons-admin-links') . '"> <select name="capability">';
+            foreach (array('read','edit_posts','upload_files','manage_options') as $cap) echo '<option value="' . esc_attr($cap) . '" ' . selected(($link['capability'] ?? 'manage_options'), $cap, false) . '>' . esc_html($cap) . '</option>';
+            echo '</select> <label><input type="checkbox" name="new_tab" value="1" ' . checked(!empty($link['new_tab']), true, false) . '> ' . esc_html(uaam_text('Нова вкладка', 'New tab')) . '</label> <button class="button">' . esc_html(uaam_text('Зберегти', 'Save')) . '</button></p></form>';
+            echo '<form class="uaam-inline-form" method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_delete_link"><input type="hidden" name="key" value="' . esc_attr($key) . '">';
             wp_nonce_field('uaam_pro_delete_link');
             echo '<button class="button-link-delete">' . esc_html(uaam_text('Видалити', 'Delete')) . '</button></form></li>';
         }
@@ -144,7 +150,9 @@ function uaam_pro_render_tools() {
         foreach ($templates as $key => $template) {
             echo '<div class="uaam-pro-template"><strong>' . esc_html($template['name'] ?? '') . '</strong><form class="uaam-inline-form" method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_apply_template"><input type="hidden" name="key" value="' . esc_attr($key) . '">';
             wp_nonce_field('uaam_pro_apply_template');
-            echo '<button class="button">' . esc_html(uaam_text('Застосувати', 'Apply')) . '</button></form></div>';
+            echo '<button class="button">' . esc_html(uaam_text('Застосувати', 'Apply')) . '</button></form><form class="uaam-inline-form" method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_delete_template"><input type="hidden" name="key" value="' . esc_attr($key) . '">';
+            wp_nonce_field('uaam_pro_delete_template');
+            echo '<button class="button-link-delete">' . esc_html(uaam_text('Видалити', 'Delete')) . '</button></form></div>';
         }
     }
     echo '</section>';
@@ -257,6 +265,22 @@ function uaam_pro_add_link() {
 }
 add_action('admin_post_uaam_pro_add_link', 'uaam_pro_add_link');
 
+function uaam_pro_update_link() {
+    uaam_pro_post_guard('uaam_pro_update_link');
+    $key = sanitize_key(wp_unslash($_POST['key'] ?? ''));
+    $links = get_option('uaam_pro_custom_links', array());
+    $label = sanitize_text_field(wp_unslash($_POST['label'] ?? ''));
+    $url = esc_url_raw(wp_unslash($_POST['url'] ?? ''));
+    $icon = sanitize_html_class(wp_unslash($_POST['icon'] ?? 'dashicons-admin-links'));
+    $cap = sanitize_key(wp_unslash($_POST['capability'] ?? 'manage_options'));
+    if (isset($links[$key]) && $label && wp_http_validate_url($url) && in_array($cap, array('read','edit_posts','upload_files','manage_options'), true)) {
+        $links[$key] = array('label' => $label, 'url' => $url, 'icon' => $icon, 'capability' => $cap, 'new_tab' => !empty($_POST['new_tab']) ? 1 : 0);
+        update_option('uaam_pro_custom_links', $links, false);
+    }
+    uaam_pro_redirect();
+}
+add_action('admin_post_uaam_pro_update_link', 'uaam_pro_update_link');
+
 function uaam_pro_delete_link() {
     uaam_pro_post_guard('uaam_pro_delete_link');
     $key = sanitize_key(wp_unslash($_POST['key'] ?? ''));
@@ -288,6 +312,16 @@ function uaam_pro_apply_template() {
     uaam_pro_redirect();
 }
 add_action('admin_post_uaam_pro_apply_template', 'uaam_pro_apply_template');
+
+function uaam_pro_delete_template() {
+    uaam_pro_post_guard('uaam_pro_delete_template');
+    $key = sanitize_key(wp_unslash($_POST['key'] ?? ''));
+    $templates = get_option('uaam_pro_templates', array());
+    unset($templates[$key]);
+    update_option('uaam_pro_templates', $templates, false);
+    uaam_pro_redirect();
+}
+add_action('admin_post_uaam_pro_delete_template', 'uaam_pro_delete_template');
 
 function uaam_pro_export() {
     uaam_pro_post_guard('uaam_pro_export');
