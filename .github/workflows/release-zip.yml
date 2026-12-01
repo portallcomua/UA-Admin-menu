@@ -164,6 +164,31 @@ jobs:
             exit 1
           fi
 
+      - name: Validate every PHP file in both packages
+        run: |
+          set -euo pipefail
+          find build/wp/ua-admin-menu build/pro/ua-admin-menu -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Validate inline JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          source = Path("ua-admin-menu.php").read_text(encoding="utf-8")
+          blocks = re.findall(r"\\$js = <<<'JS'\\n(.*?)\\nJS;", source, flags=re.S)
+          if not blocks:
+              raise SystemExit("No inline JavaScript blocks found")
+          for index, block in enumerate(blocks, 1):
+              Path(f"/tmp/uaam-inline-{index}.js").write_text(block, encoding="utf-8")
+          print(f"Extracted {len(blocks)} inline JavaScript blocks.")
+          PY
+          for file in /tmp/uaam-inline-*.js; do node --check "$file"; done
+
+      - name: Run official WordPress Plugin Check on the Free package
+        uses: wordpress/plugin-check-action@v1.0.6
+        with:
+          build-dir: build/wp/ua-admin-menu
+
       - name: Upload pull request build artifacts for review
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
