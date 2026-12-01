@@ -23,6 +23,18 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Set up PHP for syntax validation
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          coverage: none
+
+      - name: Validate source syntax
+        run: |
+          set -euo pipefail
+          php -l ua-admin-menu.php
+          python3 -m py_compile .github/scripts/build-wordpress-org.py
+
       - name: Select or create versioned release
         id: release
         env:
