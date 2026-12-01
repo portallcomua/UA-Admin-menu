@@ -44,7 +44,7 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "Building packages for release $TAG"
 
-      - name: Build clean WordPress and PRO packages
+      - name: Build clean WordPress.org Free and PRO packages
         env:
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
           EVENT_NAME: ${{ github.event_name }}
@@ -81,6 +81,8 @@ jobs:
             --exclude='build/' \
             --exclude='dist/'
 
+          python3 .github/scripts/build-wordpress-org.py
+
           rsync -a ./ build/pro/"$SLUG"/ \
             --exclude='.git/' \
             --exclude='.github/' \
@@ -95,6 +97,11 @@ jobs:
             --exclude='dist/'
 
           test -f "build/wp/$SLUG/$SLUG.php" || test -f "build/wp/$SLUG/ua-admin-menu.php"
+          test -f "build/wp/$SLUG/readme.txt"
+          if grep -RniE 'freemius|pay[[:space:]]*box|privat[[:space:]]*konvert|monetiz|uaam_register_paybox_service|uaam_github_update|uaam_plugin_info|checkout|product secret|plan id|\bPRO\b|license service' "build/wp/$SLUG"; then
+            echo "Monetization/PRO content found in WordPress.org package." >&2
+            exit 1
+          fi
           test -f "build/pro/$SLUG/ua-admin-menu.php"
           test ! -d "build/pro/$SLUG/wordpress.org-assets"
           test ! -f "build/pro/$SLUG/readme.txt"
