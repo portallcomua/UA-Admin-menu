@@ -2,7 +2,7 @@
 /**
  * Plugin Name: UA Admin Menu
  * Description: Просте перетягування пунктів адміністративного меню WordPress та створення власних груп.
- * Version: 1.0.2
+ * Version: 1.0.3
  * Author: UAServer
  * Author URI: https://uaserver.pp.ua/
  * Text Domain: ua-admin-menu
@@ -12,7 +12,7 @@
  */
 if (!defined('ABSPATH')) exit;
 
-define('UAAM_VERSION', '1.0.2');
+define('UAAM_VERSION', '1.0.3');
 define('UAAM_FILE', __FILE__);
 define('UAAM_DIR', plugin_dir_path(__FILE__));
 define('UAAM_SLUG', 'ua-admin-menu');
@@ -74,18 +74,22 @@ function uaam_render_nodes($nodes) {
         $type = isset($node['type']) ? $node['type'] : 'item';
         $label = isset($node['label']) ? $node['label'] : '';
         $id = isset($node['id']) ? $node['id'] : '';
+        $hidden = !empty($node['hidden']);
         $has_children = !empty($node['children']) && is_array($node['children']);
-        echo '<li class="uaam-sort-item' . ($has_children ? ' uaam-collapsed' : '') . '" data-type="' . esc_attr($type) . '" data-id="' . esc_attr($id) . '">';
+        $classes = 'uaam-sort-item' . (($has_children || $type === 'group') ? ' uaam-collapsed' : '') . ($hidden ? ' uaam-hidden-item' : '');
+        echo '<li class="' . esc_attr($classes) . '" data-type="' . esc_attr($type) . '" data-id="' . esc_attr($id) . '" data-hidden="' . ($hidden ? '1' : '0') . '">';
         echo '<div class="uaam-row">';
-        if ($has_children) {
+        if ($has_children || $type === 'group') {
             echo '<button type="button" class="uaam-toggle" aria-expanded="false" aria-label="' . esc_attr(uaam_text('Розгорнути підпункти', 'Expand submenu')) . '"><span class="dashicons dashicons-arrow-right-alt2"></span></button>';
         }
         if ($type === 'group') {
-            echo '<span class="dashicons dashicons-category"></span><strong>' . esc_html($label) . '</strong>';
+            echo '<span class="dashicons dashicons-category"></span><strong class="uaam-item-label">' . esc_html($label) . '</strong>';
             echo '<button type="button" class="button-link uaam-rename">' . esc_html(uaam_text('Перейменувати', 'Rename')) . '</button>';
         } else {
-            echo '<span class="dashicons dashicons-menu"></span><span>' . esc_html($label) . '</span>';
+            echo '<span class="dashicons dashicons-menu"></span><span class="uaam-item-label">' . esc_html($label) . '</span>';
         }
+        echo '<button type="button" class="button-link uaam-delete" title="' . esc_attr(uaam_text('Приховати пункт меню', 'Hide menu item')) . '">' . esc_html(uaam_text('Видалити', 'Delete')) . '</button>';
+        echo '<button type="button" class="button-link uaam-restore">' . esc_html(uaam_text('Відновити', 'Restore')) . '</button>';
         echo '<span class="uaam-drag dashicons dashicons-move" aria-hidden="true"></span></div>';
         echo '<ul class="uaam-sort-list">';
         if (!empty($node['children']) && is_array($node['children'])) uaam_render_nodes($node['children']);
@@ -115,6 +119,8 @@ function uaam_settings_page() {
       <p><?php echo esc_html(uaam_text('Перетягуйте пункти мишкою. Перетягніть пункт у заголовок, щоб зробити його підпунктом. Зміни застосовуються лише до вашого облікового запису.', 'Drag items to reorder them. Drop an item into a heading to make it a submenu item. Changes apply only to your user account.')); ?></p>
       <div class="uaam-toolbar">
         <button type="button" class="button" id="uaam-add-group"><?php echo esc_html(uaam_text('+ Створити заголовок', '+ Add heading')); ?></button>
+        <button type="button" class="button" id="uaam-undo" disabled><?php echo esc_html(uaam_text('← Назад', '← Undo')); ?></button>
+        <button type="button" class="button" id="uaam-redo" disabled><?php echo esc_html(uaam_text('Вперед →', 'Redo →')); ?></button>
         <button type="button" class="button button-primary" id="uaam-save"><?php echo esc_html(uaam_text('Зберегти', 'Save')); ?></button>
         <span id="uaam-status" role="status"></span>
       </div>
@@ -142,7 +148,10 @@ function uaam_register_paybox_service() {
     if (function_exists($register)) {
         call_user_func($register, 'ua-admin-menu', 'UA Admin Menu', array(
             'service_type' => 'license',
-            'description' => 'PRO license for UA Admin Menu WordPress plugin.',
+            'description' => 'UA Admin Menu PRO — lifetime license for one website plus localhost.',
+            'price' => '$9.99',
+            'payment_mode' => 'both',
+            'privat_konvert_term' => 9999,
             'enabled' => 1
         ));
         return;
@@ -196,10 +205,12 @@ function uaam_sanitize_layout($nodes, $depth) {
         $label = sanitize_text_field($node['label'] ?? '');
         if ($type === 'item' && $id === '') continue;
         if ($type === 'group' && $label === '') $label = uaam_text('Група', 'Group');
+        if ($type === 'group' && ($id === '' || strpos($id, 'group-') !== 0)) $id = 'group-' . wp_generate_uuid4();
         $out[] = array(
-            'id' => $type === 'group' ? 'group-' . wp_generate_uuid4() : $id,
+            'id' => $id,
             'label' => $label,
             'type' => $type,
+            'hidden' => ($type === 'item' && !empty($node['hidden'])) ? 1 : 0,
             'children' => uaam_sanitize_layout($node['children'] ?? array(), $depth + 1)
         );
     }
@@ -217,84 +228,164 @@ function uaam_enqueue_admin($hook) {
         'nonce' => wp_create_nonce('uaam_save_layout'),
         'strings' => array(
             'group' => uaam_text('Введіть назву заголовка:', 'Enter heading title:'),
-            'saved' => uaam_text('Збережено', 'Saved'),
-            'error' => uaam_text('Не вдалося зберегти', 'Could not save')
+            'saved' => uaam_text('Меню збережено', 'Menu saved'),
+            'saving' => uaam_text('Збереження…', 'Saving…'),
+            'error' => uaam_text('Не вдалося зберегти', 'Could not save'),
+            'delete' => uaam_text('Видалити', 'Delete'),
+            'restore' => uaam_text('Відновити', 'Restore'),
+            'rename' => uaam_text('Перейменувати', 'Rename'),
+            'expand' => uaam_text('Розгорнути підпункти', 'Expand submenu'),
+            'collapse' => uaam_text('Згорнути підпункти', 'Collapse submenu')
         )
     );
     wp_add_inline_script('uaam-admin', 'window.UAAM=' . wp_json_encode($data) . ';');
     $js = <<<'JS'
 (function($){
-  function initLists(){
-    $('.uaam-sort-list').sortable({
-      connectWith: '.uaam-sort-list',
-      items: '> li',
-      handle: '.uaam-row',
-      cancel: '.uaam-toggle, .uaam-rename',
-      placeholder: 'uaam-placeholder',
-      tolerance: 'pointer',
-      forcePlaceholderSize: true,
-      receive: function(e, ui){ if(ui.item.data('type') === 'group') ui.sender.sortable('cancel'); }
-    }).disableSelection();
-  }
+  var history=[], future=[], restoring=false;
+  function makeButton(cls,label){return $('<button type="button" class="button-link '+cls+'"></button>').text(label);}
   function serialize($list){
     var result=[];
     $list.children('li.uaam-sort-item').each(function(){
-      var $li=$(this), type=$li.attr('data-type') || 'item';
+      var $li=$(this), type=$li.attr('data-type')||'item';
       result.push({
-        id: $li.attr('data-id') || '',
-        type: type,
-        label: type==='group' ? $li.find('> .uaam-row strong').first().text() : ($li.attr('data-label') || $li.find('> .uaam-row span:not(.dashicons)').first().text()),
-        children: serialize($li.children('.uaam-sort-list'))
+        id:$li.attr('data-id')||'',
+        type:type,
+        hidden:$li.attr('data-hidden')==='1',
+        label:$li.children('.uaam-row').find('> strong.uaam-item-label, > span.uaam-item-label').first().text(),
+        children:serialize($li.children('.uaam-sort-list'))
       });
     });
     return result;
   }
-  function makeGroup(label){
-    var $li=$('<li class="uaam-sort-item uaam-collapsed" data-type="group" data-id="group-new"></li>');
-    var $row=$('<div class="uaam-row"><button type="button" class="uaam-toggle" aria-expanded="false" aria-label="Expand submenu"><span class="dashicons dashicons-arrow-right-alt2"></span></button><span class="dashicons dashicons-category"></span><strong></strong><button type="button" class="button-link uaam-rename">Rename</button><span class="uaam-drag dashicons dashicons-move"></span></div>');
-    $row.find('strong').text(label);
-    $li.append($row).append('<ul class="uaam-sort-list"></ul>');
+  function snapshot(){return JSON.stringify(serialize($('#uaam-root')));}
+  function syncHistoryButtons(){
+    $('#uaam-undo').prop('disabled',history.length<2);
+    $('#uaam-redo').prop('disabled',!future.length);
+  }
+  function remember(){
+    if(restoring)return;
+    var value=snapshot();
+    if(history[history.length-1]!==value){history.push(value);if(history.length>60)history.shift();future=[];}
+    syncHistoryButtons();
+  }
+  function buildNode(node){
+    var group=node.type==='group', hidden=!!node.hidden, children=node.children||[];
+    var $li=$('<li class="uaam-sort-item"></li>').attr({'data-type':group?'group':'item','data-id':node.id||'','data-hidden':hidden?'1':'0'});
+    if(group||children.length)$li.addClass('uaam-collapsed');
+    if(hidden)$li.addClass('uaam-hidden-item');
+    var $row=$('<div class="uaam-row"></div>');
+    if(group||children.length)$row.append($('<button type="button" class="uaam-toggle" aria-expanded="false"></button>').attr('aria-label',UAAM.strings.expand).append('<span class="dashicons dashicons-arrow-right-alt2"></span>'));
+    $row.append(group?'<span class="dashicons dashicons-category"></span>':'<span class="dashicons dashicons-menu"></span>');
+    var $label=group?$('<strong class="uaam-item-label"></strong>'):$('<span class="uaam-item-label"></span>');
+    $label.text(node.label||'');$row.append($label);
+    if(group)$row.append(makeButton('uaam-rename',UAAM.strings.rename));
+    $row.append(makeButton('uaam-delete',UAAM.strings.delete));
+    $row.append(makeButton('uaam-restore',UAAM.strings.restore));
+    $row.append('<span class="uaam-drag dashicons dashicons-move" aria-hidden="true"></span>');
+    var $children=$('<ul class="uaam-sort-list"></ul>');
+    children.forEach(function(child){$children.append(buildNode(child));});
+    $li.append($row,$children);
     return $li;
+  }
+  function rebuild(nodes){
+    restoring=true;
+    var $root=$('#uaam-root').empty();
+    (nodes||[]).forEach(function(node){$root.append(buildNode(node));});
+    initLists();
+    restoring=false;
+    syncHistoryButtons();
+  }
+  function initLists(){
+    $('.uaam-sort-list').each(function(){
+      var $list=$(this);
+      if($list.data('ui-sortable'))$list.sortable('destroy');
+      $list.sortable({
+        connectWith:'.uaam-sort-list',
+        items:'> li.uaam-sort-item:not(.uaam-hidden-item)',
+        handle:'.uaam-drag',
+        cancel:'.uaam-toggle,.uaam-rename,.uaam-delete,.uaam-restore',
+        placeholder:'uaam-placeholder',
+        tolerance:'pointer',
+        forcePlaceholderSize:true,
+        dropOnEmpty:true,
+        receive:function(e,ui){
+          if(ui.item.attr('data-type')==='group' && $list.closest('li.uaam-sort-item[data-type="group"]').length){
+            $(ui.sender).sortable('cancel');
+          }
+        },
+        stop:function(){remember();}
+      }).disableSelection();
+    });
+  }
+  function makeGroup(label){
+    var id='group-'+(window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.floor(Math.random()*100000));
+    return buildNode({id:id,type:'group',label:label,children:[]});
+  }
+  function setHidden($li,hidden){
+    $li.attr('data-hidden',hidden?'1':'0').toggleClass('uaam-hidden-item',hidden);
+  }
+  function toggleItem($item){
+    var $list=$item.children('.uaam-sort-list');
+    if(!$list.children('.uaam-sort-item').length)return;
+    var collapsed=$item.hasClass('uaam-collapsed');
+    $item.toggleClass('uaam-collapsed',!collapsed);
+    $item.children('.uaam-row').find('.uaam-toggle').attr('aria-expanded',collapsed?'true':'false')
+      .attr('aria-label',collapsed?UAAM.strings.collapse:UAAM.strings.expand)
+      .find('.dashicons').toggleClass('dashicons-arrow-right-alt2',!collapsed).toggleClass('dashicons-arrow-down-alt2',collapsed);
   }
   $(function(){
     initLists();
+    history=[snapshot()];syncHistoryButtons();
     $('#uaam-add-group').on('click',function(){
-      var label=window.prompt(UAAM.strings.group); if(!label) return;
-      $('#uaam-root').append(makeGroup(label)); initLists();
+      var label=window.prompt(UAAM.strings.group);if(!label||!label.trim())return;
+      $('#uaam-root').append(makeGroup(label.trim()));initLists();remember();
     });
-    function toggleItem($item){
-      var $button=$item.children('.uaam-row').find('.uaam-toggle').first();
-      if(!$item.children('.uaam-sort-list').children('.uaam-sort-item').length) return;
-      var collapsed=$item.hasClass('uaam-collapsed');
-      $item.toggleClass('uaam-collapsed',!collapsed);
-      if($button.length){
-        $button.attr('aria-expanded',collapsed?'true':'false')
-          .attr('aria-label',collapsed?'Collapse submenu':'Expand submenu')
-          .find('.dashicons').toggleClass('dashicons-arrow-right-alt2',!collapsed).toggleClass('dashicons-arrow-down-alt2',collapsed);
-      }
-    }
-    $(document).on('click','.uaam-toggle',function(e){
-      e.preventDefault(); e.stopPropagation(); toggleItem($(this).closest('.uaam-sort-item'));
-    });
+    $(document).on('click','.uaam-toggle',function(e){e.preventDefault();e.stopPropagation();toggleItem($(this).closest('.uaam-sort-item'));});
     $(document).on('click','.uaam-row',function(e){
-      if($(e.target).closest('.uaam-toggle,.uaam-rename,.uaam-drag').length) return;
+      if($(e.target).closest('.uaam-toggle,.uaam-rename,.uaam-delete,.uaam-restore,.uaam-drag').length)return;
       toggleItem($(this).closest('.uaam-sort-item'));
     });
     $(document).on('click','.uaam-rename',function(){
-      var $s=$(this).siblings('strong'), value=window.prompt(UAAM.strings.group,$s.text());
-      if(value) $s.text(value);
+      var $li=$(this).closest('.uaam-sort-item'),$label=$li.find('> .uaam-row .uaam-item-label').first();
+      var value=window.prompt(UAAM.strings.group,$label.text());
+      if(value&&value.trim()){$label.text(value.trim());remember();}
+    });
+    $(document).on('click','.uaam-delete',function(){
+      var $li=$(this).closest('.uaam-sort-item');
+      if($li.attr('data-type')==='group'){
+        var $parent=$li.parent();
+        $li.children('.uaam-sort-list').children('.uaam-sort-item').each(function(){$(this).insertBefore($li);});
+        $li.remove();
+      }else{
+        setHidden($li,true);
+      }
+      remember();
+    });
+    $(document).on('click','.uaam-restore',function(){
+      var $li=$(this).closest('.uaam-sort-item');
+      if($li.attr('data-type')!=='group'){setHidden($li,false);remember();}
+    });
+    $('#uaam-undo').on('click',function(){
+      if(history.length<2)return;
+      future.push(history.pop());
+      rebuild(JSON.parse(history[history.length-1]));
+    });
+    $('#uaam-redo').on('click',function(){
+      if(!future.length)return;
+      var next=future.pop();history.push(next);rebuild(JSON.parse(next));
     });
     $('#uaam-save').on('click',function(){
-      var $button=$(this).prop('disabled',true);
+      var $button=$(this).prop('disabled',true).text(UAAM.strings.saving);
       $.post(UAAM.ajax,{action:'uaam_save_layout',nonce:UAAM.nonce,layout:JSON.stringify(serialize($('#uaam-root')))},function(r){
-        $('#uaam-status').text(r && r.success ? UAAM.strings.saved : UAAM.strings.error);
-      }).fail(function(){ $('#uaam-status').text(UAAM.strings.error); }).always(function(){ $button.prop('disabled',false); });
+        if(r&&r.success){$('#uaam-status').text(UAAM.strings.saved);setTimeout(function(){window.location.reload();},900);}
+        else $('#uaam-status').text(UAAM.strings.error);
+      }).fail(function(){$('#uaam-status').text(UAAM.strings.error);}).always(function(){setTimeout(function(){$button.prop('disabled',false).text('Зберегти');},1000);});
     });
   });
 })(jQuery);
 JS;
     wp_add_inline_script('uaam-admin', $js);
-    $css = '.uaam-wrap{max-width:900px}.uaam-toolbar{display:flex;align-items:center;gap:10px;margin:18px 0}.uaam-editor{max-width:760px}.uaam-sort-list{list-style:none;margin:0 0 0 22px;min-height:12px;padding:4px}.uaam-editor>#uaam-root{margin-left:0;background:#fff;border:1px solid #c3c4c7;padding:12px}.uaam-sort-item{margin:5px 0}.uaam-sort-item.uaam-collapsed>.uaam-sort-list{display:none}.uaam-toggle{border:0;background:transparent;padding:0 2px;cursor:pointer;color:#50575e;display:inline-flex;align-items:center}.uaam-toggle .dashicons{font-size:18px;width:18px;height:18px}.uaam-row{display:flex;align-items:center;gap:9px;min-height:38px;padding:5px 10px;background:#f6f7f7;border:1px solid #c3c4c7;border-radius:3px;cursor:move}.uaam-sort-item[data-type=group]>.uaam-row{background:#eaf3fb;border-color:#8cabc5}.uaam-row .uaam-rename{margin-left:auto}.uaam-drag{margin-left:auto;color:#646970}.uaam-sort-item[data-type=group] .uaam-drag{margin-left:0}.uaam-placeholder{height:42px;border:2px dashed #2271b1;background:#f0f6fc;margin:5px 0}.uaam-row .uaam-rename+.uaam-drag{margin-left:0}#uaam-status{font-weight:600}';
+    $css = '.uaam-wrap{max-width:900px}.uaam-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:18px 0}.uaam-editor{max-width:760px}.uaam-sort-list{list-style:none;margin:0 0 0 22px;min-height:22px;padding:4px}.uaam-editor>#uaam-root{margin-left:0;background:#fff;border:1px solid #c3c4c7;padding:12px}.uaam-sort-item{margin:5px 0}.uaam-sort-item.uaam-collapsed>.uaam-sort-list{display:none}.uaam-sort-item[data-type=group]>.uaam-sort-list{display:block;min-height:22px;border:1px dashed #c3c4c7;border-radius:3px}.uaam-sort-item[data-type=group].uaam-collapsed>.uaam-sort-list:empty{display:block}.uaam-toggle{border:0;background:transparent;padding:0 2px;cursor:pointer;color:#50575e;display:inline-flex;align-items:center}.uaam-toggle .dashicons{font-size:18px;width:18px;height:18px}.uaam-row{display:flex;align-items:center;gap:9px;min-height:38px;padding:5px 10px;background:#f6f7f7;border:1px solid #c3c4c7;border-radius:3px;cursor:default}.uaam-drag{cursor:move;margin-left:auto;color:#646970}.uaam-sort-item[data-type=group]>.uaam-row{background:#eaf3fb;border-color:#8cabc5}.uaam-row .uaam-rename{margin-left:auto}.uaam-row .uaam-delete,.uaam-row .uaam-restore{color:#b32d2e}.uaam-row .uaam-restore{display:none;color:#2271b1}.uaam-hidden-item>.uaam-row{opacity:.55;background:#f0f0f1}.uaam-hidden-item>.uaam-row .uaam-delete{display:none}.uaam-hidden-item>.uaam-row .uaam-restore{display:inline}.uaam-placeholder{height:42px;border:2px dashed #2271b1;background:#f0f6fc;margin:5px 0}#uaam-status{font-weight:600}';
     wp_register_style('uaam-admin-style', false, array(), UAAM_VERSION);
     wp_enqueue_style('uaam-admin-style');
     wp_add_inline_style('uaam-admin-style', $css);
@@ -344,6 +435,7 @@ function uaam_apply_user_layout() {
   }
   function render(nodes,target){
     (nodes||[]).forEach(function(node){
+      if(node.type==='item' && node.hidden){ return; }
       if(node.type==='group'){
         var li=document.createElement('li'); li.className='wp-has-submenu uaam-custom-group'; li.setAttribute('data-uaam-group',node.id||'');
         var a=document.createElement('a'); a.href='#'; a.className='wp-has-submenu wp-not-current-submenu';
