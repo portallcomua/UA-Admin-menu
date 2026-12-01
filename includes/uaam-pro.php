@@ -183,7 +183,7 @@ function uaam_pro_render_tools() {
         foreach ($templates as $key => $template) {
             echo '<div class="uaam-pro-template"><strong>' . esc_html($template['name'] ?? '') . '</strong><form class="uaam-inline-form" method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_apply_template"><input type="hidden" name="key" value="' . esc_attr($key) . '"><input type="hidden" name="role" value="' . esc_attr(isset($_GET['uaam_edit_role']) ? sanitize_key(wp_unslash($_GET['uaam_edit_role'])) : '') . '">';
             wp_nonce_field('uaam_pro_apply_template');
-            echo '<button class="button">' . esc_html(uaam_text('Застосувати', 'Apply')) . '</button></form><form class="uaam-inline-form" method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_delete_template"><input type="hidden" name="key" value="' . esc_attr($key) . '">';
+            echo '<input type="hidden" name="role" value="' . esc_attr(isset($_GET['uaam_edit_role']) ? sanitize_key(wp_unslash($_GET['uaam_edit_role'])) : '') . '"><button class="button">' . esc_html(uaam_text('Застосувати', 'Apply')) . '</button></form><form class="uaam-inline-form" method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_delete_template"><input type="hidden" name="key" value="' . esc_attr($key) . '">';
             wp_nonce_field('uaam_pro_delete_template');
             echo '<button class="button-link-delete">' . esc_html(uaam_text('Видалити', 'Delete')) . '</button></form></div>';
         }
@@ -198,9 +198,15 @@ function uaam_pro_render_tools() {
 
     echo '<section class="uaam-pro-section"><h3>' . esc_html(uaam_text('Захист структури меню', 'Protect menu structure')) . '</h3>';
     echo '<p>' . esc_html(uaam_text('Блокування не дозволяє іншим адміністраторам змінювати збережену структуру. Власник блокування зможе редагувати її.', 'Locking prevents other administrators from changing the saved structure. The lock owner can still edit it.')) . '</p>';
-    echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_toggle_lock">';
-    wp_nonce_field('uaam_pro_toggle_lock');
-    echo '<button class="button ' . (!empty($lock['locked']) ? 'button-secondary' : 'button-primary') . '">' . esc_html(!empty($lock['locked']) ? uaam_text('Розблокувати меню', 'Unlock menu') : uaam_text('Заблокувати меню для інших адміністраторів', 'Lock menu for other administrators')) . '</button></form>';
+    $lock_owner_id = (int) ($lock['owner'] ?? 0);
+    $lock_owner = $lock_owner_id ? get_userdata($lock_owner_id) : false;
+    if (!empty($lock['locked']) && $lock_owner && $lock_owner_id !== get_current_user_id()) {
+        echo '<p class="notice notice-warning inline">' . esc_html(sprintf(uaam_text('Меню заблоковано адміністратором: %s.', 'Menu locked by administrator: %s.'), $lock_owner->display_name)) . '</p>';
+    } else {
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_toggle_lock">';
+        wp_nonce_field('uaam_pro_toggle_lock');
+        echo '<button class="button ' . (!empty($lock['locked']) ? 'button-secondary' : 'button-primary') . '">' . esc_html(!empty($lock['locked']) ? uaam_text('Розблокувати меню', 'Unlock menu') : uaam_text('Заблокувати меню для інших адміністраторів', 'Lock menu for other administrators')) . '</button></form>';
+    }
     echo '</section></div>';
 }
 
