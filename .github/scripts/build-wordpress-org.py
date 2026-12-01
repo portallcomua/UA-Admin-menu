@@ -34,7 +34,7 @@ start_marker = "      <?php if (function_exists('uaam_pro_is_active') && uaam_pr
 start = source.find(start_marker)
 if start < 0:
     raise SystemExit("Could not locate PRO role selector markup in WordPress.org build")
-end_marker = "\\n      <?php endif; ?>\\n"
+end_marker = "\n      <?php endif; ?>\n"
 end = source.find(end_marker, start)
 if end < 0:
     raise SystemExit("Could not locate end of PRO role selector markup in WordPress.org build")
