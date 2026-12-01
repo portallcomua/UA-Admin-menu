@@ -61,11 +61,33 @@ function uaam_pro_render_tools() {
     $walk($tree);
     echo '</div><p><button class="button button-primary">' . esc_html(uaam_text('Зберегти доступ за ролями', 'Save role access')) . '</button></p></form></section>';
 
+    $target_user_id = isset($_GET['uaam_user_id']) ? absint($_GET['uaam_user_id']) : get_current_user_id();
+    $hidden_map = get_option('uaam_pro_user_hidden', array());
+    $user_hidden = isset($hidden_map[$target_user_id]) ? (array) $hidden_map[$target_user_id] : array();
+    echo '<section class="uaam-pro-section"><h3>' . esc_html(uaam_text('Видимість меню для окремих користувачів', 'Menu visibility for individual users')) . '</h3>';
+    echo '<form method="get" action="' . esc_url(admin_url('options-general.php')) . '"><input type="hidden" name="page" value="' . esc_attr(UAAM_SLUG) . '"><select name="uaam_user_id" onchange="this.form.submit()">';
+    foreach (get_users(array('fields' => array('ID','display_name','user_email'))) as $u) {
+        echo '<option value="' . (int) $u->ID . '" ' . selected($target_user_id, $u->ID, false) . '>' . esc_html($u->display_name . ' (' . $u->user_email . ')') . '</option>';
+    }
+    echo '</select></form><form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_save_user_hidden"><input type="hidden" name="user_id" value="' . (int) $target_user_id . '">';
+    wp_nonce_field('uaam_pro_save_user_hidden');
+    $walk_hidden = function($nodes, $depth = 0) use (&$walk_hidden, $user_hidden) {
+        foreach ($nodes as $node) {
+            $id = (string) ($node['id'] ?? '');
+            if (($node['type'] ?? '') === 'group') { $walk_hidden($node['children'] ?? array(), $depth + 1); continue; }
+            if ($id === '') continue;
+            echo '<label class="uaam-pro-user-item"><input type="checkbox" name="hidden_ids[]" value="' . esc_attr($id) . '" ' . checked(in_array($id, $user_hidden, true), true, false) . '> ' . esc_html(str_repeat('— ', min(3, $depth)) . ($node['label'] ?? $id)) . '</label>';
+            $walk_hidden($node['children'] ?? array(), $depth + 1);
+        }
+    };
+    $walk_hidden($tree);
+    echo '<p><button class="button button-primary">' . esc_html(uaam_text('Зберегти видимість для користувача', 'Save user visibility')) . '</button></p></form></section>';
+
     echo '<section class="uaam-pro-section"><h3>' . esc_html(uaam_text('Власні пункти меню', 'Custom menu links')) . '</h3>';
     echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_add_link">';
     wp_nonce_field('uaam_pro_add_link');
     echo '<p><input required name="label" type="text" class="regular-text" placeholder="' . esc_attr(uaam_text('Назва пункту', 'Menu label')) . '"> <input required name="url" type="url" class="regular-text" placeholder="https://example.com"></p>';
-    echo '<p><input name="icon" type="text" class="regular-text" value="dashicons-admin-links" placeholder="dashicons-admin-links"> <select name="capability">';
+    echo '<p><input name="icon" type="text" class="regular-text" value="dashicons-admin-links" placeholder="dashicons-admin-links"> <label><input type="checkbox" name="new_tab" value="1"> ' . esc_html(uaam_text('Відкривати в новій вкладці', 'Open in new tab')) . '</label> <select name="capability">';
     foreach (array('read','edit_posts','upload_files','manage_options') as $cap) echo '<option value="' . esc_attr($cap) . '">' . esc_html($cap) . '</option>';
     echo '</select> <button class="button button-primary">' . esc_html(uaam_text('Додати пункт', 'Add menu item')) . '</button></p></form>';
     if ($links) {
@@ -116,30 +138,48 @@ function uaam_pro_register_custom_links() {
         if (!$label || !$url || !wp_http_validate_url($url)) continue;
         add_menu_page($label, $label, $cap, 'uaam-custom-' . sanitize_key($key), function() use ($url) {
             if (!current_user_can('manage_options') && !current_user_can('read')) wp_die(esc_html__('Access denied.', 'ua-admin-menu'));
-            wp_safe_redirect($url);
+            wp_redirect($url);
             exit;
         }, sanitize_html_class($link['icon'] ?? 'dashicons-admin-links'), 80);
     }
 }
 add_action('admin_menu', 'uaam_pro_register_custom_links', 9998);
 
+function uaam_pro_menu_id_for_slug($slug) {
+    $id = 'toplevel_page_' . sanitize_html_class($slug);
+    $map = array('index.php'=>'menu-dashboard','edit.php'=>'menu-posts','upload.php'=>'menu-media','edit.php?post_type=page'=>'menu-pages','edit-comments.php'=>'menu-comments','themes.php'=>'menu-appearance','plugins.php'=>'menu-plugins','users.php'=>'menu-users','tools.php'=>'menu-tools','options-general.php'=>'menu-settings');
+    return isset($map[$slug]) ? $map[$slug] : $id;
+}
+
+function uaam_pro_remove_menu_ids($ids) {
+    global $menu, $submenu;
+    $ids = array_fill_keys(array_map('strval', (array) $ids), true);
+    foreach ((array) $menu as $entry) {
+        if (empty($entry[2])) continue;
+        $slug = (string) $entry[2];
+        if (isset($ids[uaam_pro_menu_id_for_slug($slug)])) remove_menu_page($slug);
+    }
+    foreach ((array) $submenu as $parent => $items) {
+        foreach ((array) $items as $item) {
+            if (!isset($item[2])) continue;
+            $slug = (string) $item[2];
+            if (isset($ids[$slug])) remove_submenu_page($parent, $slug);
+        }
+    }
+}
+
 function uaam_pro_apply_role_rules() {
     if (!uaam_pro_is_active()) return;
     $rules = get_option('uaam_pro_role_rules', array());
-    if (!$rules || !is_array($rules)) return;
+    $hidden_map = get_option('uaam_pro_user_hidden', array());
     $user = wp_get_current_user();
     $roles = (array) $user->roles;
-    global $menu, $submenu;
-    foreach ($rules as $slug => $rule) {
+    $hide = isset($hidden_map[$user->ID]) ? (array) $hidden_map[$user->ID] : array();
+    foreach ((array) $rules as $id => $rule) {
         $allowed = isset($rule['roles']) && is_array($rule['roles']) ? $rule['roles'] : array();
-        if (!$allowed || array_intersect($roles, $allowed)) continue;
-        remove_menu_page($slug);
-        foreach ((array) $submenu as $parent => $items) {
-            foreach ((array) $items as $item) {
-                if (isset($item[2]) && (string) $item[2] === (string) $slug) remove_submenu_page($parent, $slug);
-            }
-        }
+        if ($allowed && !array_intersect($roles, $allowed)) $hide[] = $id;
     }
+    if ($hide) uaam_pro_remove_menu_ids(array_unique($hide));
 }
 add_action('admin_menu', 'uaam_pro_apply_role_rules', 99999);
 
@@ -175,7 +215,7 @@ function uaam_pro_add_link() {
     if ($label && wp_http_validate_url($url) && in_array($cap, array('read','edit_posts','upload_files','manage_options'), true)) {
         $links = get_option('uaam_pro_custom_links', array());
         $key = 'link_' . wp_generate_password(8, false, false);
-        $links[$key] = array('label' => $label, 'url' => $url, 'icon' => $icon, 'capability' => $cap);
+        $links[$key] = array('label' => $label, 'url' => $url, 'icon' => $icon, 'capability' => $cap, 'new_tab' => !empty($_POST['new_tab']) ? 1 : 0);
         update_option('uaam_pro_custom_links', $links, false);
     }
     uaam_pro_redirect();
@@ -237,6 +277,28 @@ function uaam_pro_import() {
 }
 add_action('admin_post_uaam_pro_import', 'uaam_pro_import');
 
+
+function uaam_pro_save_user_hidden() {
+    uaam_pro_post_guard('uaam_pro_save_user_hidden');
+    $user_id = absint($_POST['user_id'] ?? 0);
+    if (!$user_id || !get_user_by('id', $user_id)) wp_die('Invalid user', 400);
+    $hidden = array_values(array_unique(array_map('sanitize_text_field', (array) wp_unslash($_POST['hidden_ids'] ?? array()))));
+    $map = get_option('uaam_pro_user_hidden', array());
+    $map[$user_id] = $hidden;
+    update_option('uaam_pro_user_hidden', $map, false);
+    uaam_pro_redirect();
+}
+add_action('admin_post_uaam_pro_save_user_hidden', 'uaam_pro_save_user_hidden');
+
+add_action('admin_footer', function() {
+    if (!uaam_pro_is_active()) return;
+    $links = get_option('uaam_pro_custom_links', array());
+    $targets = array();
+    foreach ($links as $key => $link) if (!empty($link['new_tab'])) $targets[] = 'uaam-custom-' . sanitize_key($key);
+    if (!$targets) return;
+    echo '<script>(function(){var ids=' . wp_json_encode($targets) . ';ids.forEach(function(id){var a=document.querySelector("#adminmenu a[href*=\\"" + id + "\\"]");if(a)a.target="_blank";});})();</script>';
+}, 100);
+
 function uaam_pro_toggle_lock() {
     uaam_pro_post_guard('uaam_pro_toggle_lock');
     $lock = get_option('uaam_pro_menu_lock', array());
@@ -251,6 +313,6 @@ add_action('admin_post_uaam_pro_toggle_lock', 'uaam_pro_toggle_lock');
 
 add_action('admin_enqueue_scripts', function($hook) {
     if ($hook !== 'settings_page_' . UAAM_SLUG || !uaam_pro_is_active()) return;
-    $css = '.uaam-pro-tools{max-width:980px;margin:22px 0}.uaam-pro-section{background:#fff;border:1px solid #c3c4c7;border-radius:6px;padding:16px;margin:14px 0}.uaam-pro-section h3{margin-top:0}.uaam-pro-role-row{display:grid;grid-template-columns:minmax(180px,260px) 1fr;gap:12px;padding:8px 0;border-bottom:1px solid #eee}.uaam-pro-role-row label{display:inline-block;margin:0 12px 6px 0}.uaam-pro-template{display:flex;gap:12px;align-items:center;margin:8px 0}.uaam-inline-form{display:inline-block;margin-left:8px}.uaam-pro-links li{padding:6px 0}.uaam-pro-upsell{max-width:760px;background:#fff;border:1px solid #c3c4c7;padding:16px;margin:16px 0}';
+    $css = '.uaam-pro-tools{max-width:980px;margin:22px 0}.uaam-pro-section{background:#fff;border:1px solid #c3c4c7;border-radius:6px;padding:16px;margin:14px 0}.uaam-pro-section h3{margin-top:0}.uaam-pro-role-row{display:grid;grid-template-columns:minmax(180px,260px) 1fr;gap:12px;padding:8px 0;border-bottom:1px solid #eee}.uaam-pro-role-row label{display:inline-block;margin:0 12px 6px 0}.uaam-pro-user-item{display:block;padding:4px 0}.uaam-pro-template{display:flex;gap:12px;align-items:center;margin:8px 0}.uaam-inline-form{display:inline-block;margin-left:8px}.uaam-pro-links li{padding:6px 0}.uaam-pro-upsell{max-width:760px;background:#fff;border:1px solid #c3c4c7;padding:16px;margin:16px 0}';
     wp_add_inline_style('uaam-admin-style', $css);
-});
+}, 20);
