@@ -945,6 +945,8 @@ function uaam_github_update($transient) {
             'headers' => array('User-Agent' => 'UA-Admin-Menu-WordPress-Updater', 'Accept' => 'text/html')
         ));
         if (is_wp_error($request)) return $transient;
+        $release_status = (int) wp_remote_retrieve_response_code($request);
+        if (!in_array($release_status, array(200, 301, 302, 307, 308), true)) return $transient;
 
         $version = '';
         $location = wp_remote_retrieve_header($request, 'location');
