@@ -5,8 +5,9 @@
  * Version: 1.1.3
  * Author: UAServer
  * Author URI: https://uaserver.pp.ua/
+ * License: GPL-2.0-or-later
+ * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: ua-admin-menu
- * Domain Path: /languages
  * Requires at least: 5.8
  * Requires PHP: 7.4
  */
@@ -379,7 +380,8 @@ add_action('admin_post_uaam_toggle_drag_mode', 'uaam_toggle_drag_mode');
 function uaam_save_layout() {
     check_ajax_referer('uaam_save_layout', 'nonce');
     if (!current_user_can('manage_options')) wp_send_json_error(array('message' => 'forbidden'), 403);
-    $raw = isset($_POST['layout']) ? wp_unslash($_POST['layout']) : '';
+    $raw = isset($_POST['layout']) ? sanitize_textarea_field(wp_unslash($_POST['layout'])) : '';
+    if (strlen($raw) > 131072) wp_send_json_error(array('message' => 'layout_too_large'), 413);
     $layout = json_decode($raw, true);
     if (!is_array($layout)) wp_send_json_error(array('message' => 'invalid_layout'), 400);
     if (function_exists('uaam_pro_can_edit_layout') && !uaam_pro_can_edit_layout()) {
