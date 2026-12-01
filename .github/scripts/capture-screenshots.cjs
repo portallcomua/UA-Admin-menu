@@ -52,6 +52,11 @@ const path = require('path');
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(out, 'screenshot-5.png'), fullPage: true });
 
+    const liveSaveReload = page.waitForNavigation({ waitUntil: 'networkidle' });
+    await page.locator('#uaam-live-bar button[title="Save changes"]').click();
+    await liveSaveReload;
+    await page.locator('#adminmenu .uaam-custom-group').filter({ hasText: 'Live Test Group' }).waitFor();
+
     await page.goto(settings, { waitUntil: 'networkidle' });
     await page.locator('.uaam-live-setting form button').click();
     await page.waitForLoadState('networkidle');
