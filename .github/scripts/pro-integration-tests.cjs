@@ -83,7 +83,7 @@ function findNode(nodes, id) {
 
     editor = await login(browser, 'editoruser', 'uaam-test-password');
     await editor.page.goto(BASE + '/wp-admin/index.php', { waitUntil: 'networkidle' });
-    const addedLink = editor.page.locator('#adminmenu a[href*="uaam-custom-"]', { hasText: 'QA Added Link' });
+    const addedLink = editor.page.locator('#adminmenu a[href*="uaam-custom-"]').filter({ hasText: 'QA Added Link' });
     await addedLink.waitFor();
     assert.equal(await addedLink.getAttribute('target'), '_blank', 'new custom link is visible to the allowed role and opens in a new tab');
     await editor.context.close();
