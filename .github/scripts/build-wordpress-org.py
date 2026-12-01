@@ -19,6 +19,11 @@ remove_block(
     "UA Pay Box integration",
 )
 remove_block(
+    r"^function uaam_render_pro_box\(\) \{.*?^\}\s*",
+    "PRO purchase and license panel",
+)
+source = re.sub(r"(?m)^\s*<\?php uaam_render_pro_box\(\); \?>\s*\n", "", source)
+remove_block(
     r"^function uaam_github_update\(\$transient\) \{.*?^add_filter\('pre_set_site_transient_update_plugins', 'uaam_github_update'\);\s*",
     "GitHub PRO updater",
 )
