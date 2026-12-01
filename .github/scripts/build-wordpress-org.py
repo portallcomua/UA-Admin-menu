@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Create the WordPress.org Free build by removing monetization and PRO code."""
+from pathlib import Path
+import re
+
+root = Path("build/wp/ua-admin-menu")
+php = root / "ua-admin-menu.php"
+source = php.read_text(encoding="utf-8")
+
+def remove_block(pattern, label):
+    global source
+    updated, count = re.subn(pattern, "", source, count=1, flags=re.S | re.M)
+    if count != 1:
+        raise SystemExit("Could not safely remove " + label + " from WordPress.org build")
+    source = updated
+
+remove_block(
+    r"^function uaam_register_paybox_service\(\) \{.*?^add_action\('plugins_loaded', 'uaam_register_paybox_service', 30\);\s*",
+    "UA Pay Box integration",
+)
+remove_block(
+    r"^function uaam_github_update\(\$transient\) \{.*?^add_filter\('pre_set_site_transient_update_plugins', 'uaam_github_update'\);\s*",
+    "GitHub PRO updater",
+)
+remove_block(
+    r"^function uaam_plugin_info\(\$result, \$action, \$args\) \{.*?^add_filter\('plugins_api', 'uaam_plugin_info', 10, 3\);\s*",
+    "external plugin information endpoint",
+)
+
+forbidden = re.compile(
+    r"freemius|pay\s*box|privat\s*konvert|monetiz|uaam_register_paybox_service|"
+    r"uaam_github_update|uaam_plugin_info|checkout|product secret|plan id|\bPRO\b|"
+    r"license service|license for",
+    re.I,
+)
+hits = [f"{n}: {line.strip()}" for n, line in enumerate(source.splitlines(), 1) if forbidden.search(line)]
+if hits:
+    raise SystemExit("Monetization/PRO references remain in WordPress.org PHP: " + "; ".join(hits[:12]))
+php.write_text(source, encoding="utf-8")
+
+readme = root / "readme.txt"
+if readme.exists():
+    text = readme.read_text(encoding="utf-8")
+    text = re.sub(r"(?mi)^\* .*?(?:license service|Freemius Product ID|UA Pay Box).*?\n", "", text)
+    text = re.sub(r"(?ms)^== UA Project Manager / Pay Box integration ==.*$", "", text)
+    hits = [line.strip() for line in text.splitlines() if forbidden.search(line)]
+    if hits:
+        raise SystemExit("Monetization/PRO references remain in WordPress.org readme: " + "; ".join(hits[:12]))
+    readme.write_text(text, encoding="utf-8")
