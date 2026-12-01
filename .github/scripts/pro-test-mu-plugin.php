@@ -19,6 +19,18 @@ namespace UAPM\PayBox {
 }
 
 namespace {
+    add_action('admin_menu', function () {
+        add_menu_page(
+            'QA Plugin Menu',
+            'QA Plugin Menu',
+            'read',
+            'qa-plugin-menu',
+            function () { echo '<div class="wrap"><h1>QA Plugin Menu</h1></div>'; },
+            'dashicons-admin-generic',
+            61
+        );
+    }, 20);
+
     $GLOBALS['uaam_test_http_log'] = array();
     add_filter('pre_http_request', function ($preempt, $args, $url) {
         if (false !== strpos($url, 'api.github.com')) {
