@@ -60,6 +60,15 @@ function findNode(nodes, id) {
     await admin.page.locator('#uaam-edit-role').waitFor();
     assert.equal(await admin.page.locator('#uaam-edit-role').inputValue(), 'editor', 'role editor selector loads the selected role');
 
+    const updater = await admin.page.evaluate(async () => {
+      const response = await fetch(window.UAAM.ajax + '?action=uaam_test_updater', { credentials: 'same-origin' });
+      return response.json();
+    });
+    assert.equal(updater.success, true, 'PRO updater can resolve the latest release');
+    assert.equal(updater.data.version, '1.2.0', 'PRO updater reads the release tag');
+    assert.equal(updater.data.package, 'https://github.com/portallcomua/UA-Admin-menu/releases/latest/download/ua-admin-menu-pro.zip', 'PRO updater uses the permanent PRO ZIP URL');
+    assert.deepEqual(updater.data.requests, ['latest', 'asset'], 'PRO updater avoids the rate-limited GitHub REST API');
+
     admin.page.once('dialog', dialog => dialog.accept('QA Role Saved'));
     await admin.page.click('#uaam-add-group');
     const savedGroup = admin.page.locator('#uaam-root .uaam-item-label').filter({ hasText: 'QA Role Saved' });
