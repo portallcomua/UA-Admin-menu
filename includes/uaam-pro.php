@@ -389,9 +389,64 @@ function uaam_pro_import() {
     $data = json_decode($raw, true);
     if (!is_array($data) || empty($data['layout']) || !is_array($data['layout'])) wp_die(esc_html(uaam_text('Некоректний JSON налаштувань.', 'Invalid settings JSON.')), 400);
     update_user_meta(get_current_user_id(), 'uaam_menu_layout', uaam_sanitize_layout($data['layout'], 0));
-    foreach (array('role_layouts' => 'uaam_pro_role_layouts', 'role_rules' => 'uaam_pro_role_rules', 'custom_links' => 'uaam_pro_custom_links', 'templates' => 'uaam_pro_templates', 'user_hidden' => 'uaam_pro_user_hidden') as $key => $option) {
-        if (isset($data[$key]) && is_array($data[$key])) update_option($option, $data[$key], false);
+
+    // Imported settings are untrusted input: validate each PRO data set
+    // instead of writing arbitrary JSON directly into WordPress options.
+    $valid_roles = array_keys(uaam_pro_roles());
+
+    $role_layouts = array();
+    foreach ((array) ($data['role_layouts'] ?? array()) as $role => $role_layout) {
+        $role = sanitize_key($role);
+        if (in_array($role, $valid_roles, true) && is_array($role_layout)) {
+            $role_layouts[$role] = uaam_sanitize_layout($role_layout, 0);
+        }
     }
+    update_option('uaam_pro_role_layouts', $role_layouts, false);
+
+    $role_rules = array();
+    foreach ((array) ($data['role_rules'] ?? array()) as $id => $rule) {
+        $id = sanitize_text_field($id);
+        if ($id === '' || !is_array($rule)) continue;
+        $allowed = array_values(array_intersect(array_map('sanitize_key', (array) ($rule['roles'] ?? array())), $valid_roles));
+        if ($allowed) $role_rules[$id] = array('roles' => $allowed);
+    }
+    update_option('uaam_pro_role_rules', $role_rules, false);
+
+    $custom_links = array();
+    foreach ((array) ($data['custom_links'] ?? array()) as $key => $link) {
+        if (!is_array($link)) continue;
+        $label = sanitize_text_field($link['label'] ?? '');
+        $url = esc_url_raw($link['url'] ?? '');
+        $cap = sanitize_key($link['capability'] ?? 'manage_options');
+        if (!$label || !$url || !wp_http_validate_url($url) || !in_array($cap, array('read','edit_posts','upload_files','manage_options'), true)) continue;
+        $custom_links[sanitize_key($key)] = array(
+            'label' => $label,
+            'url' => $url,
+            'icon' => sanitize_html_class($link['icon'] ?? 'dashicons-admin-links'),
+            'capability' => $cap,
+            'new_tab' => !empty($link['new_tab']) ? 1 : 0
+        );
+    }
+    update_option('uaam_pro_custom_links', $custom_links, false);
+
+    $templates = array();
+    foreach ((array) ($data['templates'] ?? array()) as $key => $template) {
+        if (!is_array($template) || empty($template['name']) || !isset($template['layout']) || !is_array($template['layout'])) continue;
+        $templates[sanitize_key($key)] = array(
+            'name' => sanitize_text_field($template['name']),
+            'layout' => uaam_sanitize_layout($template['layout'], 0)
+        );
+    }
+    update_option('uaam_pro_templates', $templates, false);
+
+    $user_hidden = array();
+    foreach ((array) ($data['user_hidden'] ?? array()) as $user_id => $ids) {
+        $user_id = absint($user_id);
+        if (!$user_id || !get_user_by('id', $user_id)) continue;
+        $user_hidden[$user_id] = array_values(array_unique(array_map('sanitize_text_field', (array) $ids)));
+    }
+    update_option('uaam_pro_user_hidden', $user_hidden, false);
+
     uaam_pro_redirect();
 }
 add_action('admin_post_uaam_pro_import', 'uaam_pro_import');
