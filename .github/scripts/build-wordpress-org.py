@@ -21,7 +21,7 @@ if (is_readable(UAAM_DIR . 'includes/uaam-pro.php')) {
 """, "")
 
 # Strip PRO-only role-layout editing from the Free source.
-start_marker = "    $selected_role = '';\\n"
+start_marker = "    $selected_role = '';\n"
 end_marker = "    $tree = uaam_merge_layout_with_menu_tree($editor_layout, uaam_get_menu_tree());"
 start = source.find(start_marker)
 end = source.find(end_marker, start)
@@ -30,7 +30,7 @@ if start < 0 or end < 0:
 source = source[:start] + "    $tree = uaam_merge_layout_with_menu_tree(uaam_user_layout(), uaam_get_menu_tree());" + source[end + len(end_marker):]
 
 # Remove the role selector markup, using the outer PHP block boundaries.
-start_marker = "      <?php if (function_exists('uaam_pro_is_active') && uaam_pro_is_active()) : ?>\\n"
+start_marker = "      <?php if (function_exists('uaam_pro_is_active') && uaam_pro_is_active()) : ?>\n"
 start = source.find(start_marker)
 if start < 0:
     raise SystemExit("Could not locate PRO role selector markup in WordPress.org build")
@@ -45,11 +45,11 @@ start_marker = "      <p><?php echo esc_html($selected_role !== '' ? "
 start = source.find(start_marker)
 if start < 0:
     raise SystemExit("Could not locate PRO-specific editor instructions in WordPress.org build")
-end_marker = "</p>\\n"
+end_marker = "</p>\n"
 end = source.find(end_marker, start)
 if end < 0:
     raise SystemExit("Could not locate end of PRO-specific editor instructions in WordPress.org build")
-free_instructions = "      <p><?php echo esc_html(uaam_text('Перетягуйте пункти мишкою. Перетягніть пункт у заголовок, щоб зробити його підпунктом. Зміни застосовуються лише до вашого облікового запису.', 'Drag items to reorder them. Drop an item into a heading to make it a submenu item. Changes apply only to your user account.')); ?></p>\\n"
+free_instructions = "      <p><?php echo esc_html(uaam_text('Перетягуйте пункти мишкою. Перетягніть пункт у заголовок, щоб зробити його підпунктом. Зміни застосовуються лише до вашого облікового запису.', 'Drag items to reorder them. Drop an item into a heading to make it a submenu item. Changes apply only to your user account.')); ?></p>\n"
 source = source[:start] + free_instructions + source[end + len(end_marker):]
 
 source = source.replace("""        'nonce' => wp_create_nonce('uaam_save_layout'),
