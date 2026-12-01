@@ -55,7 +55,15 @@ function uaam_pro_can_edit_layout() {
     if (!uaam_pro_is_active()) return true;
     $lock = get_option('uaam_pro_menu_lock', array());
     if (empty($lock['locked'])) return true;
-    return (int) ($lock['owner'] ?? 0) === get_current_user_id();
+    $owner_id = (int) ($lock['owner'] ?? 0);
+    if ($owner_id < 1 || !get_user_by('id', $owner_id)) return true;
+    return $owner_id === get_current_user_id();
+}
+
+function uaam_pro_require_unlocked_layout() {
+    if (!uaam_pro_can_edit_layout()) {
+        wp_die(esc_html(uaam_text('Структуру меню заблоковано іншим адміністратором.', 'The menu structure is locked by another administrator.')), 403);
+    }
 }
 
 function uaam_pro_roles() {
@@ -262,6 +270,7 @@ function uaam_pro_redirect() {
 }
 function uaam_pro_save_role_layout() {
     uaam_pro_post_guard('uaam_pro_save_role_layout');
+    uaam_pro_require_unlocked_layout();
     $role = sanitize_key(wp_unslash($_POST['role'] ?? ''));
     $roles = uaam_pro_roles();
     if (!$role || !isset($roles[$role])) wp_die(esc_html(uaam_text('Невідома роль WordPress.', 'Unknown WordPress role.')), 400);
@@ -276,6 +285,7 @@ add_action('admin_post_uaam_pro_save_role_layout', 'uaam_pro_save_role_layout');
 
 function uaam_pro_delete_role_layout() {
     uaam_pro_post_guard('uaam_pro_delete_role_layout');
+    uaam_pro_require_unlocked_layout();
     $role = sanitize_key(wp_unslash($_POST['role'] ?? ''));
     $layouts = get_option('uaam_pro_role_layouts', array());
     unset($layouts[$role]);
@@ -286,6 +296,7 @@ add_action('admin_post_uaam_pro_delete_role_layout', 'uaam_pro_delete_role_layou
 
 function uaam_pro_save_roles() {
     uaam_pro_post_guard('uaam_pro_save_roles');
+    uaam_pro_require_unlocked_layout();
     $in = isset($_POST['rules']) ? wp_unslash($_POST['rules']) : array();
     $out = array();
     foreach ((array) $in as $id => $rule) {
@@ -300,6 +311,7 @@ add_action('admin_post_uaam_pro_save_roles', 'uaam_pro_save_roles');
 
 function uaam_pro_add_link() {
     uaam_pro_post_guard('uaam_pro_add_link');
+    uaam_pro_require_unlocked_layout();
     $label = sanitize_text_field(wp_unslash($_POST['label'] ?? ''));
     $url = esc_url_raw(wp_unslash($_POST['url'] ?? ''));
     $icon = sanitize_html_class(wp_unslash($_POST['icon'] ?? 'dashicons-admin-links'));
@@ -316,6 +328,7 @@ add_action('admin_post_uaam_pro_add_link', 'uaam_pro_add_link');
 
 function uaam_pro_update_link() {
     uaam_pro_post_guard('uaam_pro_update_link');
+    uaam_pro_require_unlocked_layout();
     $key = sanitize_key(wp_unslash($_POST['key'] ?? ''));
     $links = get_option('uaam_pro_custom_links', array());
     $label = sanitize_text_field(wp_unslash($_POST['label'] ?? ''));
@@ -332,6 +345,7 @@ add_action('admin_post_uaam_pro_update_link', 'uaam_pro_update_link');
 
 function uaam_pro_delete_link() {
     uaam_pro_post_guard('uaam_pro_delete_link');
+    uaam_pro_require_unlocked_layout();
     $key = sanitize_key(wp_unslash($_POST['key'] ?? ''));
     $links = get_option('uaam_pro_custom_links', array());
     unset($links[$key]);
@@ -361,7 +375,7 @@ function uaam_pro_apply_template() {
     uaam_pro_post_guard('uaam_pro_apply_template');
     $key = sanitize_key(wp_unslash($_POST['key'] ?? ''));
     $templates = get_option('uaam_pro_templates', array());
-    if (function_exists('uaam_pro_can_edit_layout') && !uaam_pro_can_edit_layout()) wp_die(esc_html(uaam_text('Структуру меню заблоковано іншим адміністратором.', 'The menu structure is locked by another administrator.')), 403);
+    uaam_pro_require_unlocked_layout();
     if (isset($templates[$key]['layout']) && is_array($templates[$key]['layout'])) {
         $layout = uaam_sanitize_layout($templates[$key]['layout'], 0);
         $role = sanitize_key(wp_unslash($_POST['role'] ?? ''));
@@ -494,6 +508,7 @@ add_action('admin_post_uaam_pro_import', 'uaam_pro_import');
 
 function uaam_pro_save_user_hidden() {
     uaam_pro_post_guard('uaam_pro_save_user_hidden');
+    uaam_pro_require_unlocked_layout();
     $user_id = absint($_POST['user_id'] ?? 0);
     if (!$user_id || !get_user_by('id', $user_id)) wp_die('Invalid user', 400);
     $hidden = array_values(array_unique(array_map('sanitize_text_field', (array) wp_unslash($_POST['hidden_ids'] ?? array()))));
@@ -517,7 +532,8 @@ function uaam_pro_toggle_lock() {
     uaam_pro_post_guard('uaam_pro_toggle_lock');
     $lock = get_option('uaam_pro_menu_lock', array());
     if (!empty($lock['locked'])) {
-        if ((int) ($lock['owner'] ?? 0) !== get_current_user_id()) {
+        $owner_id = (int) ($lock['owner'] ?? 0);
+        if ($owner_id !== get_current_user_id() && get_user_by('id', $owner_id)) {
             wp_die(esc_html(uaam_text('Меню заблоковано іншим адміністратором. Лише власник блокування може його зняти.', 'The menu is locked by another administrator. Only the lock owner can release it.')), 403);
         }
         update_option('uaam_pro_menu_lock', array('locked' => 0, 'owner' => 0), false);
