@@ -126,6 +126,12 @@ function findNode(nodes, id) {
     await admin.page.locator('#uaam-undo').click();
     await savedGroup.waitFor();
 
+    const dashboardItem = admin.page.locator('#uaam-root > li[data-id="menu-dashboard"]');
+    await dashboardItem.locator('.uaam-delete').click();
+    assert.ok((await dashboardItem.getAttribute('class')).includes('uaam-hidden-item'), 'Delete hides a regular menu item');
+    await dashboardItem.locator('.uaam-restore').click();
+    assert.ok(!(await dashboardItem.getAttribute('class')).includes('uaam-hidden-item'), 'Restore brings the menu item back');
+
     // Move an item into a group, then into another item's submenu even though
     // Dashboard originally has no submenu of its own.
     const dashboardHandle = admin.page.locator('#uaam-root > li[data-id="menu-dashboard"] > .uaam-row .uaam-drag');
