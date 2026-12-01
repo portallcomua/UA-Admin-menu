@@ -357,7 +357,20 @@ function uaam_pro_apply_template() {
     $key = sanitize_key(wp_unslash($_POST['key'] ?? ''));
     $templates = get_option('uaam_pro_templates', array());
     if (function_exists('uaam_pro_can_edit_layout') && !uaam_pro_can_edit_layout()) wp_die(esc_html(uaam_text('Структуру меню заблоковано іншим адміністратором.', 'The menu structure is locked by another administrator.')), 403);
-    if (isset($templates[$key]['layout']) && is_array($templates[$key]['layout'])) update_user_meta(get_current_user_id(), 'uaam_menu_layout', uaam_sanitize_layout($templates[$key]['layout'], 0));
+    if (isset($templates[$key]['layout']) && is_array($templates[$key]['layout'])) {
+        $layout = uaam_sanitize_layout($templates[$key]['layout'], 0);
+        update_user_meta(get_current_user_id(), 'uaam_menu_layout', $layout);
+        // If the current user's role already has a dedicated layout, keep
+        // the visible role-specific menu in sync with the applied template.
+        $role_layouts = get_option('uaam_pro_role_layouts', array());
+        foreach ((array) wp_get_current_user()->roles as $role_slug) {
+            if (isset($role_layouts[$role_slug])) {
+                $role_layouts[$role_slug] = $layout;
+                update_option('uaam_pro_role_layouts', $role_layouts, false);
+                break;
+            }
+        }
+    }
     uaam_pro_redirect();
 }
 add_action('admin_post_uaam_pro_apply_template', 'uaam_pro_apply_template');
@@ -374,7 +387,19 @@ add_action('admin_post_uaam_pro_delete_template', 'uaam_pro_delete_template');
 
 function uaam_pro_export() {
     uaam_pro_post_guard('uaam_pro_export');
-    $data = array('version' => UAAM_VERSION, 'layout' => uaam_user_layout(), 'role_layouts' => get_option('uaam_pro_role_layouts', array()), 'role_rules' => get_option('uaam_pro_role_rules', array()), 'custom_links' => get_option('uaam_pro_custom_links', array()), 'templates' => get_option('uaam_pro_templates', array()), 'user_hidden' => get_option('uaam_pro_user_hidden', array()));
+    $user_hidden_export = array();
+    foreach ((array) get_option('uaam_pro_user_hidden', array()) as $user_id => $ids) {
+        $user = get_userdata(absint($user_id));
+        if (!$user) continue;
+        $key = sanitize_key($user->user_login);
+        if ($key === '') continue;
+        $user_hidden_export[$key] = array(
+            'user_login' => $user->user_login,
+            'user_email' => $user->user_email,
+            'hidden_ids' => array_values(array_unique(array_map('sanitize_text_field', (array) $ids)))
+        );
+    }
+    $data = array('version' => UAAM_VERSION, 'layout' => uaam_user_layout(), 'role_layouts' => get_option('uaam_pro_role_layouts', array()), 'role_rules' => get_option('uaam_pro_role_rules', array()), 'custom_links' => get_option('uaam_pro_custom_links', array()), 'templates' => get_option('uaam_pro_templates', array()), 'user_hidden' => $user_hidden_export);
     nocache_headers();
     header('Content-Type: application/json; charset=utf-8');
     header('Content-Disposition: attachment; filename="ua-admin-menu-settings.json"');
@@ -440,10 +465,22 @@ function uaam_pro_import() {
     update_option('uaam_pro_templates', $templates, false);
 
     $user_hidden = array();
-    foreach ((array) ($data['user_hidden'] ?? array()) as $user_id => $ids) {
-        $user_id = absint($user_id);
-        if (!$user_id || !get_user_by('id', $user_id)) continue;
-        $user_hidden[$user_id] = array_values(array_unique(array_map('sanitize_text_field', (array) $ids)));
+    foreach ((array) ($data['user_hidden'] ?? array()) as $user_key => $entry) {
+        // New backups identify users by login/email so they can be restored
+        // on another WordPress installation with different numeric user IDs.
+        if (is_array($entry)) {
+            $login = sanitize_user($entry['user_login'] ?? (string) $user_key, true);
+            $email = sanitize_email($entry['user_email'] ?? '');
+            $user = $login !== '' ? get_user_by('login', $login) : false;
+            if (!$user && $email !== '') $user = get_user_by('email', $email);
+            $ids = $entry['hidden_ids'] ?? array();
+        } else {
+            // Backward compatibility with backups created before 1.2.
+            $user = get_user_by('id', absint($user_key));
+            $ids = $entry;
+        }
+        if (!$user) continue;
+        $user_hidden[(int) $user->ID] = array_values(array_unique(array_map('sanitize_text_field', (array) $ids)));
     }
     update_option('uaam_pro_user_hidden', $user_hidden, false);
 
