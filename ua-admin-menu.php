@@ -183,9 +183,12 @@ function uaam_register_paybox_service() {
         if ($service_id && class_exists('\\UAPM\\PayBox\\UPB_Services')) {
             $service = \UAPM\PayBox\UPB_Services::get($service_id);
             if (is_array($service)) {
-                if (empty($service['price'])) $service['price'] = '$9.99';
-                if (empty($service['description'])) $service['description'] = 'UA Admin Menu PRO — lifetime license for one website plus localhost.';
-                if (!isset($service['privat_konvert_term'])) $service['privat_konvert_term'] = 9999;
+                if (empty($service['freemius_price_cache'])) $service['price'] = '$9.99';
+                $service['description'] = 'UA Admin Menu PRO — lifetime license for one website plus localhost.';
+                $service['payment_mode'] = 'both';
+                $service['privat_konvert_term'] = 9999;
+                $service['days'] = 9999;
+                
                 if (class_exists('\\UAPM\\PayBox\\UPB_Settings') && \UAPM\PayBox\UPB_Settings::get('privat_default_url')) $service['privat_konvert_enabled'] = 1;
                 \UAPM\PayBox\UPB_Services::save($service_id, $service);
             }
