@@ -36,6 +36,8 @@ jobs:
           set -euo pipefail
           php -l ua-admin-menu.php
           php -l includes/uaam-pro.php
+          php -l tests/test-layout.php
+          php tests/test-layout.php
           python3 -m py_compile .github/scripts/build-wordpress-org.py
           python3 - <<'PY'
           import re
