@@ -21,19 +21,32 @@ if (is_readable(UAAM_DIR . 'includes/uaam-pro.php')) {
 """, "")
 
 # Strip PRO-only role-layout editing from the Free source.
-source = source.replace("""    $selected_role = '';
-    $editor_layout = uaam_user_layout();
-    if (function_exists('uaam_pro_is_active') && uaam_pro_is_active()) {
-        $requested_role = isset($_GET['uaam_edit_role']) ? sanitize_key(wp_unslash($_GET['uaam_edit_role'])) : '';
-        $available_roles = function_exists('uaam_pro_roles') ? uaam_pro_roles() : array();
-        $role_layouts = get_option('uaam_pro_role_layouts', array());
-        if ($requested_role !== '' && isset($available_roles[$requested_role], $role_layouts[$requested_role]) && is_array($role_layouts[$requested_role])) {
-            $selected_role = $requested_role;
-            $editor_layout = $role_layouts[$requested_role];
-        }
-    }
-    $tree = uaam_merge_layout_with_menu_tree($editor_layout, uaam_get_menu_tree());""",
-"""    $tree = uaam_merge_layout_with_menu_tree(uaam_user_layout(), uaam_get_menu_tree());""")
+source, count = re.subn(
+    r"(?ms)^    \\$selected_role = '';\\n    \\$editor_layout = uaam_user_layout\\(\\);\\n    if \\(function_exists\\('uaam_pro_is_active'\\).*?^    \\$tree = uaam_merge_layout_with_menu_tree\\(\\$editor_layout, uaam_get_menu_tree\\(\\)\\);",
+    "    $tree = uaam_merge_layout_with_menu_tree(uaam_user_layout(), uaam_get_menu_tree());",
+    source,
+    count=1,
+)
+if count != 1:
+    raise SystemExit("Could not safely remove PRO role editor from WordPress.org build")
+
+# Remove the role selector from the Free settings page (not the nested role conditional).
+source, count = re.subn(
+    r"(?ms)^      <\\?php if \\(function_exists\\('uaam_pro_is_active'\\) && uaam_pro_is_active\\(\\)\\) : \\?>\\n.*?^      <\\?php endif; \\?>\\n",
+    "",
+    source,
+    count=1,
+)
+if count != 1:
+    raise SystemExit("Could not safely remove PRO role selector markup from WordPress.org build")
+source, count = re.subn(
+    r"(?m)^      <p><\\?php echo esc_html\\(\\$selected_role !== '' \\?.*?\\); \\?></p>\\n",
+    "      <p><?php echo esc_html(uaam_text('Перетягуйте пункти мишкою. Перетягніть пункт у заголовок, щоб зробити його підпунктом. Зміни застосовуються лише до вашого облікового запису.', 'Drag items to reorder them. Drop an item into a heading to make it a submenu item. Changes apply only to your user account.')); ?></p>\\n",
+    source,
+    count=1,
+)
+if count != 1:
+    raise SystemExit("Could not safely replace PRO-specific editor instructions in Free build")
 source = source.replace("""      <?php if (function_exists('uaam_pro_is_active') && uaam_pro_is_active()) : ?>
         <form method="get" class="uaam-layout-scope">
           <input type="hidden" name="page" value="<?php echo esc_attr(UAAM_SLUG); ?>">
