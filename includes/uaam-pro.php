@@ -414,8 +414,7 @@ function uaam_pro_export() {
     foreach ((array) get_option('uaam_pro_user_hidden', array()) as $user_id => $ids) {
         $user = get_userdata(absint($user_id));
         if (!$user) continue;
-        $key = sanitize_key($user->user_login);
-        if ($key === '') continue;
+        $key = 'user-' . absint($user->ID);
         $user_hidden_export[$key] = array(
             'user_login' => $user->user_login,
             'user_email' => $user->user_email,
