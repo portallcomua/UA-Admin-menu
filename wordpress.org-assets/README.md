@@ -7,6 +7,7 @@ These graphics are kept outside the plugin runtime and are not included in eithe
 - `icon-128x128.png` and `icon-256x256.png` — plugin directory icons.
 - `banner-772x250.png` and `banner-1544x500.png` — plugin directory banners.
 - `screenshot-1.png` through `screenshot-6.png` — genuine screenshots captured from a clean WordPress 7.1.5 installation running the Free build.
+- `readme-uk.md` — complete Ukrainian translation of the WordPress.org listing text; `readme.txt` remains the English source listing.
 
 ## WordPress.org SVN
 
