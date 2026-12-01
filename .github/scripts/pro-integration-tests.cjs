@@ -103,6 +103,7 @@ function findNode(nodes, id) {
     assert.equal(saveResponse.status(), 200, 'role layout save request completes');
     const saveJson = await saveResponse.json();
     assert.equal(saveJson.success, true, 'role layout save succeeds');
+    await admin.page.waitForTimeout(1100);
     let current = await state(admin.page);
     assert.ok(containsLabel(current.role_layouts.editor, 'QA Role Saved'), 'Save writes the role-specific layout');
     const postsNode = findNode(current.role_layouts.editor, 'menu-posts');
