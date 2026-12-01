@@ -8,7 +8,7 @@ Stable tag: 1.1.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Organize the WordPress admin sidebar with a visual drag-and-drop editor. Reorder menu entries, create non-clickable headings, group related pages, and keep your preferred dashboard layout after you sign in.
+Organize the WordPress admin sidebar with drag-and-drop groups, custom headings, and nested submenus.
 
 == Description ==
 
