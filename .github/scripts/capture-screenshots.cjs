@@ -52,9 +52,17 @@ const path = require('path');
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(out, 'screenshot-5.png'), fullPage: true });
 
-    const liveSaveReload = page.waitForNavigation({ waitUntil: 'networkidle' });
+    const liveSaveResponsePromise = page.waitForResponse(response =>
+      response.url().includes('admin-ajax.php') &&
+      (response.request().postData() || '').includes('uaam_save_layout')
+    );
     await page.locator('#uaam-live-bar button.button-primary').click();
-    await liveSaveReload;
+    const liveSaveResponse = await liveSaveResponsePromise;
+    assert.equal(liveSaveResponse.status(), 200, 'live sidebar Save request succeeds');
+    const liveSaveJson = await liveSaveResponse.json();
+    assert.equal(liveSaveJson.success, true, 'live sidebar Save persists the menu');
+    await page.waitForFunction(() => document.querySelector('#uaam-live-bar button.button-primary')?.textContent.trim() === 'Menu saved');
+    await page.reload({ waitUntil: 'networkidle' });
     await page.locator('#adminmenu .uaam-custom-group').filter({ hasText: 'Live Test Group' }).waitFor();
 
     await page.goto(settings, { waitUntil: 'networkidle' });
