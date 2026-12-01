@@ -185,6 +185,8 @@ jobs:
           print(f"Extracted {len(blocks)} inline JavaScript blocks.")
           PY
           for file in /tmp/uaam-inline-*.js; do node --check "$file"; done
+          node --check .github/scripts/capture-screenshots.cjs
+          node --check .github/scripts/pro-integration-tests.cjs
 
       - name: Upload pull request build artifacts for review
         if: github.event_name == 'pull_request'
