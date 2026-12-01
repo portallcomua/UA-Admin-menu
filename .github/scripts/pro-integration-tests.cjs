@@ -98,7 +98,7 @@ function findNode(nodes, id) {
     await addLinkForm.locator('button').click();
     await admin.page.waitForLoadState('networkidle');
     current = await state(admin.page);
-    assert.ok(Object.values(current.custom_links).some(link => link.label === 'QA Added Link' && Number(link.new_tab) === 1), 'custom link form saves URL, icon and new-tab option');
+    assert.ok(Object.values(current.custom_links).some(link => link.label === 'QA Added Link' && link.url === 'https://example.com/qa' && link.icon === 'dashicons-admin-links' && Number(link.new_tab) === 1), 'custom link form saves URL, icon and new-tab option');
 
     editor = await login(browser, 'editoruser', 'uaam-test-password');
     await editor.page.goto(BASE + '/wp-admin/index.php', { waitUntil: 'networkidle' });
