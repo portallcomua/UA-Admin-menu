@@ -10,6 +10,13 @@ foreach ($layouts['editor'] as $node) {
 }
 if (!$found_template) throw new RuntimeException('Template was not applied to the selected role.');
 
+$personal_layout = get_user_meta((int) $editor->ID, 'uaam_menu_layout', true);
+$found_personal_layout = false;
+foreach ((array) $personal_layout as $node) {
+    if (($node['label'] ?? '') === 'Editor Personal Layout') $found_personal_layout = true;
+}
+if (!$found_personal_layout) throw new RuntimeException('Personal user layout was not restored from the cross-site backup.');
+
 $hidden = get_option('uaam_pro_user_hidden', array());
 if (empty($hidden[$editor->ID])
     || !in_array('menu-comments', $hidden[$editor->ID], true)
