@@ -46,6 +46,21 @@ const path = require('path');
     await page.locator('#uaam-redo').click();
     await quickLinks.waitFor();
 
+    // Save a hidden submenu entry before enabling live mode. Live sidebar Save
+    // must preserve this hidden entry in its original nested location.
+    const postsToggle = page.locator('#uaam-root li[data-id="menu-posts"] > .uaam-row .uaam-toggle').first();
+    if (await postsToggle.count() && await postsToggle.getAttribute('aria-expanded') === 'false') await postsToggle.click();
+    const hiddenPostNew = page.locator('#uaam-root li[data-id="menu-posts"] > ul.uaam-sort-list > li[data-id="post-new.php"]');
+    await hiddenPostNew.waitFor();
+    await hiddenPostNew.locator(':scope > .uaam-row > .uaam-delete').click();
+    const editorSaveResponse = page.waitForResponse(response =>
+      response.url().includes('admin-ajax.php') &&
+      (response.request().postData() || '').includes('uaam_save_layout')
+    );
+    await page.locator('#uaam-save').click();
+    assert.equal((await editorSaveResponse).status(), 200, 'editor Save persists hidden submenu item');
+    await page.waitForNavigation({ waitUntil: 'networkidle' });
+
     await page.goto(settings, { waitUntil: 'networkidle' });
     const liveToggleResponse = page.waitForResponse(response => {
       const requestUrl = new URL(response.url());
@@ -65,6 +80,7 @@ const path = require('path');
     }));
     console.log('UAAM live sidebar state:', JSON.stringify(liveState));
     await page.locator('#uaam-live-bar').waitFor({ timeout: 10000 });
+    assert.equal(await page.locator('#adminmenu a[href="post-new.php"]').count(), 0, 'hidden nested submenu item is removed from the real sidebar');
     await page.screenshot({ path: path.join(out, 'screenshot-4.png'), fullPage: true });
 
     page.once('dialog', dialog => dialog.accept('My Plugins'));
@@ -181,6 +197,20 @@ const path = require('path');
     const restoredLiveGroup = page.locator('#adminmenu .uaam-custom-group').filter({ hasText: 'My Plugins' });
     await restoredLiveGroup.waitFor();
     await restoredLiveGroup.locator(':scope > ul.wp-submenu > li#toplevel_page_uaam-screenshot-plugin').waitFor();
+    const preservedHiddenSubmenu = await page.evaluate(() => {
+      const find = (nodes, id) => {
+        for (const node of (nodes || [])) {
+          if (node.id === id) return node;
+          const nested = find(node.children || [], id);
+          if (nested) return nested;
+        }
+        return null;
+      };
+      const posts = find(window.UAAM_REORDER?.layout || [], 'menu-posts');
+      const postNew = find(posts?.children || [], 'post-new.php');
+      return !!(postNew && Number(postNew.hidden) === 1);
+    });
+    assert.equal(preservedHiddenSubmenu, true, 'live Save preserves a hidden submenu item under its original parent');
 
     await page.goto(settings, { waitUntil: 'networkidle' });
     await page.locator('.uaam-live-setting form button').click();
