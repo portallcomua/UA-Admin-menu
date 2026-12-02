@@ -38,6 +38,8 @@ jobs:
           php -l includes/uaam-pro.php
           php -l tests/test-layout.php
           php tests/test-layout.php
+          php -l tests/test-pro-license.php
+          php tests/test-pro-license.php
           python3 -m py_compile .github/scripts/build-wordpress-org.py
           python3 - <<'PY'
           import re
