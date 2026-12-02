@@ -415,11 +415,8 @@ function uaam_pro_import() {
     if (!is_string($raw_input)) {
         wp_die(esc_html(uaam_text('Некоректний JSON.', 'Invalid JSON.')), '', array('response' => 400));
     }
-    $percent_token = 'UAAM_PERCENT_TOKEN_7F1A9C3D';
-    $raw = sanitize_textarea_field(str_replace('%', $percent_token, $raw_input));
-    $raw = str_replace($percent_token, '%', $raw);
-    if (strlen($raw) > 1048576) wp_die(esc_html(uaam_text('Файл налаштувань завеликий.', 'Settings file is too large.')), '', array('response' => 413));
-    $data = json_decode($raw, true);
+    if (strlen($raw_input) > 1048576) wp_die(esc_html(uaam_text('Файл налаштувань завеликий.', 'Settings file is too large.')), '', array('response' => 413));
+    $data = json_decode($raw_input, true);
     if (!is_array($data) || !isset($data['layout']) || !is_array($data['layout'])) wp_die(esc_html(uaam_text('Некоректний JSON налаштувань.', 'Invalid settings JSON.')), '', array('response' => 400));
     update_user_meta(get_current_user_id(), 'uaam_menu_layout', uaam_sanitize_layout($data['layout'], 0));
 
