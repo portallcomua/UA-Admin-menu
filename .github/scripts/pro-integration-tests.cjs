@@ -153,18 +153,22 @@ function findNode(nodes, id) {
       window.__uaamSortEvents = [];
       window.jQuery('#uaam-root').on('sortstart.uaamtest sortupdate.uaamtest sortstop.uaamtest sortreceive.uaamtest', event => window.__uaamSortEvents.push(event.type));
     });
-    await admin.page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
-    await admin.page.mouse.down();
-    await admin.page.mouse.move(sourceBox.x + sourceBox.width / 2 + 12, sourceBox.y + sourceBox.height / 2 + 12, { steps: 8 });
-    await admin.page.mouse.move(targetBox.x + 40, targetBox.y + 10, { steps: 30 });
-    await admin.page.mouse.up();
-    const dragDiagnostics = await admin.page.evaluate(() => ({
+    await sourceHandle.dragTo(targetRow, {
+      sourcePosition: { x: Math.max(2, Math.floor(sourceBox.width / 2)), y: Math.max(2, Math.floor(sourceBox.height / 2)) },
+      targetPosition: { x: Math.floor(targetBox.width / 2), y: Math.min(10, Math.floor(targetBox.height / 2)) }
+    });
+    await admin.page.waitForTimeout(250);
+    const dragDiagnostics = await admin.page.evaluate(id => ({
       events: window.__uaamSortEvents || [],
+      draggedGroupId: id,
+      groupParent: document.querySelector('li[data-id="' + id + '"]')?.parentElement?.id || '',
       order: Array.from(document.querySelectorAll('#uaam-root > li.uaam-sort-item')).map(node => node.getAttribute('data-id')),
-      sortable: !!window.jQuery('#uaam-root').data('ui-sortable')
-    }));
+      sortable: !!window.jQuery('#uaam-root').data('ui-sortable'),
+      helperCount: document.querySelectorAll('.ui-sortable-helper').length
+    }), savedGroupId);
     console.log('UAAM group reorder diagnostics:', JSON.stringify(dragDiagnostics));
     await admin.page.waitForFunction(id => document.querySelector('#uaam-root > li[data-id="toplevel_page_uaam-custom-test-docs"]')?.previousElementSibling?.getAttribute('data-id') === id, savedGroupId, { timeout: 10000 });
+    assert.ok(dragDiagnostics.events.includes('sortstop'), 'group drag-and-drop completes in the editor');
     await admin.page.locator('#uaam-undo').click();
     await admin.page.waitForFunction(id => document.querySelector('#uaam-root > li[data-id="toplevel_page_uaam-custom-test-docs"]')?.previousElementSibling?.getAttribute('data-id') !== id, savedGroupId);
     await admin.page.locator('#uaam-redo').click();
