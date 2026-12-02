@@ -222,12 +222,14 @@ function findNode(nodes, id) {
     const nestedPluginHandle = admin.page.locator('#uaam-root li[data-id="menu-posts"] > ul > li[data-id="' + qaPluginId + '"] > .uaam-row .uaam-drag');
     await nestedPluginHandle.dragTo(targetRow, { sourcePosition: { x: 8, y: 8 }, targetPosition: { x: 30, y: 3 } });
     await admin.page.waitForFunction(id => !!document.querySelector('#uaam-root > li[data-id="' + id + '"]'), qaPluginId);
+    if (await postsToggle.getAttribute('aria-expanded') === 'false') await postsToggle.click();
     await admin.page.locator('#uaam-undo').click();
     await admin.page.waitForFunction(id => !!document.querySelector('#uaam-root li[data-id="menu-posts"] > ul > li[data-id="' + id + '"]'), qaPluginId);
     await admin.page.locator('#uaam-redo').click();
     await admin.page.waitForFunction(id => !!document.querySelector('#uaam-root > li[data-id="' + id + '"]'), qaPluginId);
     await admin.page.locator('#uaam-undo').click();
     await admin.page.waitForFunction(id => !!document.querySelector('#uaam-root li[data-id="menu-posts"] > ul > li[data-id="' + id + '"]'), qaPluginId);
+    if (await postsToggle.getAttribute('aria-expanded') === 'false') await postsToggle.click();
 
     // Move an existing Posts submenu item into the newly nested plugin menu,
     // then hide it. The real sidebar must not leave a stale copy in the parent.
