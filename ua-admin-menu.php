@@ -565,7 +565,10 @@ function uaam_enqueue_admin($hook) {
             $(ui.sender).sortable('cancel');
           }
         },
-        stop:function(){remember();}
+        stop:function(e,ui){
+          if(ui&&ui.item)ui.item.css({position:'',top:'',left:'',zIndex:''});
+          remember();
+        }
       }).disableSelection();
     });
   }
@@ -892,7 +895,8 @@ function uaam_apply_user_layout() {
             $(ui.sender).sortable('cancel');
           }
         },
-        stop:function(){
+        stop:function(e,ui){
+          if(ui&&ui.item)ui.item.css({position:'',top:'',left:'',zIndex:''});
           $('body').removeClass('uaam-dragging');
           finalizeDropLists();addHandles();addLiveActions();remember();
         }
