@@ -50,6 +50,18 @@ const path = require('path');
 
     const liveGroup = page.locator('#adminmenu .uaam-custom-group > a').first();
     if (await liveGroup.count()) await liveGroup.click();
+    const liveGroupItem = page.locator('#adminmenu .uaam-custom-group').filter({ hasText: 'Live Test Group' });
+    const liveGroupSubmenu = liveGroupItem.locator(':scope > ul.wp-submenu');
+    const postsHandle = page.locator('#adminmenu li#menu-posts > a .uaam-live-handle');
+    await postsHandle.waitFor();
+    await postsHandle.dragTo(liveGroupSubmenu, {
+      sourcePosition: { x: 8, y: 8 },
+      targetPosition: { x: 70, y: 38 }
+    });
+    await page.waitForFunction(() => {
+      const group = Array.from(document.querySelectorAll('#adminmenu .uaam-custom-group')).find(node => node.textContent.includes('Live Test Group'));
+      return !!(group && group.querySelector(':scope > ul.wp-submenu > li#menu-posts'));
+    });
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(out, 'screenshot-5.png'), fullPage: true });
 
@@ -64,7 +76,9 @@ const path = require('path');
     assert.equal(liveSaveJson.success, true, 'live sidebar Save persists the menu');
     await page.waitForFunction(() => document.querySelector('#uaam-live-bar button.button-primary')?.textContent.trim() === 'Menu saved');
     await page.reload({ waitUntil: 'networkidle' });
-    await page.locator('#adminmenu .uaam-custom-group').filter({ hasText: 'Live Test Group' }).waitFor();
+    const restoredLiveGroup = page.locator('#adminmenu .uaam-custom-group').filter({ hasText: 'Live Test Group' });
+    await restoredLiveGroup.waitFor();
+    await restoredLiveGroup.locator(':scope > ul.wp-submenu > li#menu-posts').waitFor();
 
     await page.goto(settings, { waitUntil: 'networkidle' });
     await page.locator('.uaam-live-setting form button').click();
