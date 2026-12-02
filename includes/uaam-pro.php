@@ -386,7 +386,7 @@ add_action('admin_post_uaam_pro_delete_template', 'uaam_pro_delete_template');
 function uaam_pro_export() {
     uaam_pro_post_guard('uaam_pro_export');
     $user_layouts_export = array();
-    foreach (get_users(array('fields' => array('ID', 'user_login', 'user_email'))) as $user) {
+    foreach (get_users(array('fields' => array('ID', 'user_login', 'user_email'), 'meta_key' => 'uaam_menu_layout', 'meta_compare' => 'EXISTS')) as $user) {
         $user_layout = get_user_meta((int) $user->ID, 'uaam_menu_layout', true);
         if (!is_array($user_layout) || !$user_layout) continue;
         $user_layouts_export['user-' . (int) $user->ID] = array(
