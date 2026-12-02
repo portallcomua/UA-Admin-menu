@@ -145,6 +145,7 @@ function findNode(nodes, id) {
     assert.notEqual(firstRootId, savedGroupId, 'new group starts below the existing group');
     const sourceHandle = savedGroupItem.locator(':scope > .uaam-row .uaam-drag');
     const targetRow = admin.page.locator('#uaam-root > li[data-id="toplevel_page_uaam-custom-test-docs"] > .uaam-row');
+    await targetRow.scrollIntoViewIfNeeded();
     const sourceBox = await sourceHandle.boundingBox();
     const targetBox = await targetRow.boundingBox();
     assert.ok(sourceBox && targetBox, 'source and target menu rows have visible bounds');
