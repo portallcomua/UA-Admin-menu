@@ -136,11 +136,21 @@ function findNode(nodes, id) {
     const sourceBox = await sourceRow.boundingBox();
     const targetBox = await firstRootRow.boundingBox();
     assert.ok(sourceBox && targetBox, 'source and target menu rows have visible bounds');
+    await admin.page.evaluate(() => {
+      window.__uaamSortEvents = [];
+      window.jQuery('#uaam-root').on('sortstart.uaamtest sortupdate.uaamtest sortstop.uaamtest sortreceive.uaamtest', event => window.__uaamSortEvents.push(event.type));
+    });
     await admin.page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
     await admin.page.mouse.down();
-    await admin.page.mouse.move(sourceBox.x + sourceBox.width / 2 + 6, sourceBox.y + sourceBox.height / 2 + 6, { steps: 6 });
-    await admin.page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + 2, { steps: 24 });
+    await admin.page.mouse.move(sourceBox.x + sourceBox.width / 2 + 12, sourceBox.y + sourceBox.height / 2 + 12, { steps: 8 });
+    await admin.page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + 3, { steps: 30 });
     await admin.page.mouse.up();
+    const dragDiagnostics = await admin.page.evaluate(() => ({
+      events: window.__uaamSortEvents || [],
+      order: Array.from(document.querySelectorAll('#uaam-root > li.uaam-sort-item')).map(node => node.getAttribute('data-id')),
+      sortable: !!window.jQuery('#uaam-root').data('ui-sortable')
+    }));
+    console.log('UAAM group reorder diagnostics:', JSON.stringify(dragDiagnostics));
     await admin.page.waitForFunction(id => document.querySelector('#uaam-root')?.firstElementChild?.getAttribute('data-id') === id, savedGroupId, { timeout: 10000 });
 
     const dashboardItem = admin.page.locator('#uaam-root > li[data-id="menu-dashboard"]');
