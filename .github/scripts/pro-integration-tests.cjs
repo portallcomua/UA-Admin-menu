@@ -189,9 +189,26 @@ function findNode(nodes, id) {
     const qaPluginSubmenu = qaPluginItem.locator(':scope > ul.uaam-sort-list');
     const workspaceToggleForComments = admin.page.locator('#uaam-root > li[data-id="group-editor-workspace"] > .uaam-row .uaam-toggle');
     if (await workspaceToggleForComments.getAttribute('aria-expanded') === 'false') await workspaceToggleForComments.click();
-    const commentsHandle = admin.page.locator('#uaam-root li[data-id="menu-comments"] > .uaam-row .uaam-drag');
+    const commentsRow = admin.page.locator('#uaam-root li[data-id="menu-comments"] > .uaam-row');
     await qaPluginSubmenu.waitFor({ state: 'visible' });
-    await commentsHandle.dragTo(qaPluginSubmenu, { sourcePosition: { x: 8, y: 8 }, targetPosition: { x: 40, y: 12 } });
+    await qaPluginSubmenu.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
+    await commentsRow.scrollIntoViewIfNeeded();
+    const commentsSourceBox = await commentsRow.boundingBox();
+    const commentsTargetBox = await qaPluginSubmenu.boundingBox();
+    console.log('UAAM Comments submenu drag bounds:', JSON.stringify({ source: commentsSourceBox, target: commentsTargetBox }));
+    await admin.page.evaluate(() => {
+      window.__uaamCommentsDragEvents = [];
+      window.jQuery('.uaam-sort-list').on('sortstart.uaamcomments sortreceive.uaamcomments sortupdate.uaamcomments sortstop.uaamcomments', function(event, ui) {
+        window.__uaamCommentsDragEvents.push({ type: event.type, list: this.parentElement?.getAttribute('data-id') || this.id || '', item: ui?.item?.attr('data-id') || '' });
+      });
+    });
+    await commentsRow.dragTo(qaPluginSubmenu, { sourcePosition: { x: 120, y: 18 }, targetPosition: { x: 40, y: 12 } });
+    const commentsDragDiagnostics = await admin.page.evaluate(id => ({
+      events: window.__uaamCommentsDragEvents || [],
+      sourceParent: document.querySelector('#uaam-root li[data-id="menu-comments"]')?.parentElement?.outerHTML.slice(0, 250),
+      targetChildren: Array.from(document.querySelector('#uaam-root > li[data-id="' + id + '"] > ul')?.children || []).map(node => node.getAttribute('data-id') || node.className)
+    }), qaPluginId);
+    console.log('UAAM Comments submenu drag diagnostics:', JSON.stringify(commentsDragDiagnostics));
     await admin.page.waitForFunction(id => !!document.querySelector('#uaam-root > li[data-id="' + id + '"] > ul > li[data-id="menu-comments"]'), qaPluginId);
     await admin.page.locator('#uaam-undo').click();
     await admin.page.waitForFunction(() => !!document.querySelector('#uaam-root li[data-id="menu-comments"]'));
