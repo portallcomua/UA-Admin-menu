@@ -112,6 +112,15 @@ jobs:
           wp --path="$WP_PATH" --require="$WP_PATH/wp-content/plugins/plugin-check/cli.php" plugin check ua-admin-menu --format=json > "$RUNNER_TEMP/plugin-check.json"
           cat "$RUNNER_TEMP/plugin-check.json"
 
+      - name: Validate WordPress integration fixtures
+        run: |
+          set -euo pipefail
+          php -l .github/scripts/setup-screenshots.php
+          php -l .github/scripts/screenshot-menu-mu-plugin.php
+          php -l .github/scripts/pro-test-mu-plugin.php
+          php -l .github/scripts/setup-pro-test.php
+          php -l .github/scripts/verify-pro-test.php
+
       - name: Build and activate the PRO package in WordPress
         run: |
           set -euo pipefail
