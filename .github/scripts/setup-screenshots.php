@@ -17,7 +17,7 @@ $layout = array(
     array(
         'id' => 'toplevel_page_uaam-screenshot-plugin',
         'type' => 'item',
-        'label' => 'Screenshot Plugin',
+        'label' => 'Sample Plugin',
         'children' => array(),
     ),
     array(
