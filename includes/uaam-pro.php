@@ -385,6 +385,17 @@ add_action('admin_post_uaam_pro_delete_template', 'uaam_pro_delete_template');
 
 function uaam_pro_export() {
     uaam_pro_post_guard('uaam_pro_export');
+    $user_layouts_export = array();
+    foreach (get_users(array('fields' => array('ID', 'user_login', 'user_email'))) as $user) {
+        $user_layout = get_user_meta((int) $user->ID, 'uaam_menu_layout', true);
+        if (!is_array($user_layout) || !$user_layout) continue;
+        $user_layouts_export['user-' . (int) $user->ID] = array(
+            'user_login' => $user->user_login,
+            'user_email' => $user->user_email,
+            'layout' => uaam_sanitize_layout($user_layout, 0)
+        );
+    }
+
     $user_hidden_export = array();
     foreach ((array) get_option('uaam_pro_user_hidden', array()) as $user_id => $ids) {
         $user = get_userdata(absint($user_id));
@@ -396,7 +407,7 @@ function uaam_pro_export() {
             'hidden_ids' => array_values(array_unique(array_map('uaam_sanitize_menu_id', (array) $ids)))
         );
     }
-    $data = array('version' => UAAM_VERSION, 'layout' => uaam_user_layout(), 'role_layouts' => get_option('uaam_pro_role_layouts', array()), 'role_rules' => get_option('uaam_pro_role_rules', array()), 'custom_links' => get_option('uaam_pro_custom_links', array()), 'templates' => get_option('uaam_pro_templates', array()), 'user_hidden' => $user_hidden_export);
+    $data = array('version' => UAAM_VERSION, 'layout' => uaam_user_layout(), 'user_layouts' => $user_layouts_export, 'role_layouts' => get_option('uaam_pro_role_layouts', array()), 'role_rules' => get_option('uaam_pro_role_rules', array()), 'custom_links' => get_option('uaam_pro_custom_links', array()), 'templates' => get_option('uaam_pro_templates', array()), 'user_hidden' => $user_hidden_export);
     nocache_headers();
     header('Content-Type: application/json; charset=utf-8');
     header('Content-Disposition: attachment; filename="ua-admin-menu-settings.json"');
@@ -419,6 +430,17 @@ function uaam_pro_import() {
     $data = json_decode($raw_input, true);
     if (!is_array($data) || !isset($data['layout']) || !is_array($data['layout'])) wp_die(esc_html(uaam_text('Некоректний JSON налаштувань.', 'Invalid settings JSON.')), '', array('response' => 400));
     update_user_meta(get_current_user_id(), 'uaam_menu_layout', uaam_sanitize_layout($data['layout'], 0));
+
+    // Restore every exported user's personal layout by login/email so backups
+    // can move between WordPress sites whose numeric user IDs differ.
+    foreach ((array) ($data['user_layouts'] ?? array()) as $user_key => $entry) {
+        if (!is_array($entry) || !isset($entry['layout']) || !is_array($entry['layout'])) continue;
+        $login = sanitize_user($entry['user_login'] ?? (string) $user_key, true);
+        $email = sanitize_email($entry['user_email'] ?? '');
+        $target_user = $login !== '' ? get_user_by('login', $login) : false;
+        if (!$target_user && $email !== '') $target_user = get_user_by('email', $email);
+        if ($target_user) update_user_meta((int) $target_user->ID, 'uaam_menu_layout', uaam_sanitize_layout($entry['layout'], 0));
+    }
 
     // Imported settings are untrusted input: validate each PRO data set
     // instead of writing arbitrary JSON directly into WordPress options.
