@@ -146,10 +146,12 @@ function findNode(nodes, id) {
     const sourceHandle = savedGroupItem.locator(':scope > .uaam-row');
     const targetRow = admin.page.locator('#uaam-root > li[data-id="toplevel_page_uaam-custom-test-docs"] > .uaam-row');
     await admin.page.setViewportSize({ width: 1440, height: 1600 });
-    await targetRow.scrollIntoViewIfNeeded();
+    await targetRow.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
+    await admin.page.waitForTimeout(100);
     const sourceBox = await sourceHandle.boundingBox();
     const targetBox = await targetRow.boundingBox();
     assert.ok(sourceBox && targetBox, 'source and target menu rows have visible bounds');
+    console.log('UAAM editor drag bounds:', JSON.stringify({ sourceBox, targetBox, viewport: await admin.page.evaluate(() => ({ width: innerWidth, height: innerHeight })) }));
     await admin.page.evaluate(() => {
       window.__uaamSortEvents = [];
       window.jQuery('#uaam-root').on('sortstart.uaamtest sortupdate.uaamtest sortstop.uaamtest sortreceive.uaamtest', event => window.__uaamSortEvents.push(event.type));
