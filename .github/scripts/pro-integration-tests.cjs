@@ -371,12 +371,13 @@ function findNode(nodes, id) {
     const blockedImportResult = await lockedImportForm.evaluate(async form => {
       const body = new FormData(form);
       body.set('settings_json', JSON.stringify({ layout: [] }));
-      const response = await fetch(form.action, { method: 'POST', credentials: 'same-origin', body });
+      const actionUrl = form.getAttribute('action') || window.location.href;
+      const response = await fetch(actionUrl, { method: 'POST', credentials: 'same-origin', body });
       return {
         status: response.status,
         url: response.url,
         redirected: response.redirected,
-        action: form.action,
+        action: actionUrl,
         responseText: (await response.text()).slice(0, 180)
       };
     });
