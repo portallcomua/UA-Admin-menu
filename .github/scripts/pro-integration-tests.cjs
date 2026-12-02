@@ -178,9 +178,9 @@ function findNode(nodes, id) {
     await admin.page.waitForFunction(id => document.querySelector('#uaam-root > li[data-id="toplevel_page_uaam-custom-test-docs"]')?.previousElementSibling?.getAttribute('data-id') === id, savedGroupId);
 
     const dashboardItem = admin.page.locator('#uaam-root > li[data-id="menu-dashboard"]');
-    await dashboardItem.locator('.uaam-delete').click();
+    await dashboardItem.locator(':scope > .uaam-row > .uaam-delete').click();
     assert.ok((await dashboardItem.getAttribute('class')).includes('uaam-hidden-item'), 'Delete hides a regular menu item');
-    await dashboardItem.locator('.uaam-restore').click();
+    await dashboardItem.locator(':scope > .uaam-row > .uaam-restore').click();
     assert.ok(!(await dashboardItem.getAttribute('class')).includes('uaam-hidden-item'), 'Restore brings the menu item back');
 
     // Create a new submenu under a real plugin item that originally had none.
