@@ -770,7 +770,9 @@ function uaam_apply_user_layout() {
         this.style.position='relative';
         this.style.paddingRight='34px';
         var grip=document.createElement('span');grip.className='uaam-live-handle dashicons dashicons-move';
-        grip.setAttribute('title',cfg.strings.drag||'Drag menu item');grip.setAttribute('aria-hidden','true');this.appendChild(grip);
+        grip.setAttribute('title',cfg.strings.drag||'Drag menu item');grip.setAttribute('aria-hidden','true');
+        grip.addEventListener('click',function(event){event.preventDefault();event.stopPropagation();});
+        this.appendChild(grip);
       }
     });
   }
