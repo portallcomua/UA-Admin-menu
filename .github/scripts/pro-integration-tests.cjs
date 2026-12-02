@@ -66,6 +66,17 @@ function findNode(nodes, id) {
     await admin.page.locator('#uaam-edit-role').waitFor();
     assert.equal(await admin.page.locator('#uaam-edit-role').inputValue(), 'editor', 'role editor selector loads the selected role');
 
+    current = await state(admin.page);
+    const paybox = current.paybox_service;
+    assert.equal(paybox.name, 'UA Admin Menu PRO', 'central payment service uses the exact PRO product name');
+    assert.equal(paybox.price, '$9.99', 'central payment service defaults to the approved lifetime price');
+    assert.equal(paybox.payment_mode, 'both', 'Freemius and Privat Konvert are enabled as payment methods');
+    assert.equal(Number(paybox.days), 9999, 'the service is configured as lifetime');
+    assert.equal(Number(paybox.privat_konvert_term), 9999, 'Privat Konvert uses the lifetime term');
+    assert.equal(paybox.privat_konvert_identity, 'domain', 'license identity remains bound to the site domain');
+    assert.equal(paybox.privat_konvert_comment, 'email', 'payment comment choice remains independent from license identity');
+    assert.equal(paybox.whitelist_domains, 'keep.example.com', 'legacy developer whitelist is removed without deleting other whitelist entries');
+
     const updater = await admin.page.evaluate(async () => {
       const response = await fetch(window.UAAM.ajax + '?action=uaam_test_updater', { credentials: 'same-origin' });
       return response.json();
