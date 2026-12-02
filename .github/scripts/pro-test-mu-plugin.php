@@ -11,7 +11,7 @@ namespace UAPM\PayBox {
                 'name' => 'UA Admin Menu',
                 'price' => '',
                 'freemius_price_cache' => '',
-                'whitelist_domains' => "uaserver.pp.ua\\nkeep.example.com",
+                'whitelist_domains' => "uaserver.pp.ua\nkeep.example.com",
                 'description' => 'Old service description',
                 'payment_mode' => 'freemius',
                 'privat_konvert_term' => 365,
