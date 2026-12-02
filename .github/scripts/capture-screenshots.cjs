@@ -57,9 +57,9 @@ const path = require('path');
     const liveGroupItem = page.locator('#adminmenu .uaam-custom-group').filter({ hasText: 'My Plugins' });
     const liveGroup = liveGroupItem.locator(':scope > a');
     const liveGroupSubmenu = liveGroupItem.locator(':scope > ul.wp-submenu');
-    const contentGroup = page.locator('#adminmenu .uaam-custom-group').filter({ hasText: 'Content' });
-    if (!(await contentGroup.evaluate(element => element.classList.contains('wp-menu-open')))) {
-      await contentGroup.locator(':scope > a').click();
+    const liveContentGroup = page.locator('#adminmenu .uaam-custom-group').filter({ hasText: 'Content' });
+    if (!(await liveContentGroup.evaluate(element => element.classList.contains('wp-menu-open')))) {
+      await liveContentGroup.locator(':scope > a').click();
     }
     const pluginHandle = page.locator('#adminmenu li#toplevel_page_uaam-screenshot-plugin > a .uaam-live-handle');
     await pluginHandle.waitFor();
