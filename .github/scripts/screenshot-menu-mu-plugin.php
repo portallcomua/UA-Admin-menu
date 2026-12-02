@@ -4,12 +4,12 @@
  */
 add_action('admin_menu', function () {
     add_menu_page(
-        'Screenshot Plugin',
-        'Screenshot Plugin',
+        'Sample Plugin',
+        'Sample Plugin',
         'manage_options',
         'uaam-screenshot-plugin',
         function () {
-            echo '<div class="wrap"><h1>Screenshot Plugin</h1></div>';
+            echo '<div class="wrap"><h1>Sample Plugin</h1></div>';
         },
         'dashicons-admin-generic',
         61
