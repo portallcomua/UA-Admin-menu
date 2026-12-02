@@ -963,7 +963,7 @@ function uaam_filter_layout($nodes, $valid) {
 }
 
 function uaam_github_update($transient) {
-    if (empty($transient->checked) || !is_object($transient)) return $transient;
+    if (!is_object($transient) || empty($transient->checked)) return $transient;
     $plugin = plugin_basename(UAAM_FILE);
     $response = get_transient('uaam_github_release');
     if (false === $response) {
