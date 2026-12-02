@@ -66,10 +66,12 @@ const path = require('path');
       const requestUrl = new URL(response.url());
       return response.request().method() === 'POST' && requestUrl.pathname.endsWith('/wp-admin/admin-post.php');
     });
-    await page.locator('.uaam-live-setting form button').click();
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: 'networkidle' }),
+      page.locator('.uaam-live-setting form button').click()
+    ]);
     const toggleResponse = await liveToggleResponse;
     console.log('UAAM live toggle response:', toggleResponse.status(), toggleResponse.url());
-    await page.waitForURL(url => url.pathname.endsWith('/wp-admin/options-general.php') && url.searchParams.get('page') === 'ua-admin-menu');
     await page.goto('http://127.0.0.1:8080/wp-admin/index.php', { waitUntil: 'networkidle' });
     const liveState = await page.evaluate(() => ({
       config: window.UAAM_REORDER ? { dragMode: window.UAAM_REORDER.dragMode, layoutCount: (window.UAAM_REORDER.layout || []).length } : null,
@@ -220,9 +222,11 @@ const path = require('path');
       const requestUrl = new URL(response.url());
       return response.request().method() === 'POST' && requestUrl.pathname.endsWith('/wp-admin/admin-post.php');
     });
-    await page.locator('.uaam-live-setting form button').click();
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: 'networkidle' }),
+      page.locator('.uaam-live-setting form button').click()
+    ]);
     await liveDisableResponse;
-    await page.waitForURL(url => url.pathname.endsWith('/wp-admin/options-general.php') && url.searchParams.get('page') === 'ua-admin-menu');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(settings, { waitUntil: 'networkidle' });
     await page.locator('#uaam-root').waitFor();
