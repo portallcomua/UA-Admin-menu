@@ -4,6 +4,32 @@
  * only in CI; it is never included in either distribution package.
  */
 namespace UAPM\PayBox {
+    $GLOBALS['uaam_test_service'] = array(
+        'id' => 44,
+        'name' => 'UA Admin Menu',
+        'price' => '',
+        'freemius_price_cache' => '',
+        'whitelist_domains' => "uaserver.pp.ua\\nkeep.example.com",
+        'description' => 'Old service description',
+        'payment_mode' => 'freemius',
+        'privat_konvert_term' => 365,
+        'privat_konvert_identity' => 'email',
+        'privat_konvert_comment' => 'email',
+        'privat_konvert_enabled' => 1,
+        'days' => 365,
+    );
+
+    class UPB_Services {
+        public static function get($id) {
+            return 44 === (int) $id ? $GLOBALS['uaam_test_service'] : null;
+        }
+        public static function save($id, $service) {
+            if (44 !== (int) $id) return false;
+            $GLOBALS['uaam_test_service'] = $service;
+            return true;
+        }
+    }
+
     function upb_service_id($slug) {
         return 'ua-admin-menu' === $slug ? 44 : 0;
     }
@@ -77,6 +103,7 @@ namespace {
         }
         wp_send_json_success(array(
             'role_layouts' => get_option('uaam_pro_role_layouts', array()),
+            'paybox_service' => \\UAPM\\PayBox\\UPB_Services::get(44),
             'editor_personal_layout' => get_user_meta((int) get_user_by('login', 'editoruser')->ID, 'uaam_menu_layout', true),
             'role_rules' => get_option('uaam_pro_role_rules', array()),
             'user_hidden' => get_option('uaam_pro_user_hidden', array()),
