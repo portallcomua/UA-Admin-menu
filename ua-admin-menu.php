@@ -297,6 +297,16 @@ function uaam_register_paybox_service() {
                     $service['price'] = '$9.99';
                     $changed = true;
                 }
+                // Remove the legacy developer-domain whitelist inserted by earlier
+                // plugin builds. It must not grant PRO to arbitrary localhost copies.
+                $legacy_whitelist = preg_split('/[\\r\\n,;\\s]+/', (string) ($service['whitelist_domains'] ?? ''));
+                $safe_whitelist = array_values(array_filter(array_map('trim', (array) $legacy_whitelist), function($domain) {
+                    return strtolower($domain) !== 'uaserver.pp.ua' && $domain !== '';
+                }));
+                if (count($safe_whitelist) !== count(array_filter(array_map('trim', (array) $legacy_whitelist)))) {
+                    $service['whitelist_domains'] = implode("\\n", $safe_whitelist);
+                    $changed = true;
+                }
                 $description = 'UA Admin Menu PRO — lifetime license for one website plus localhost.';
                 if (($service['description'] ?? '') !== $description) { $service['description'] = $description; $changed = true; }
                 if (($service['payment_mode'] ?? '') !== 'both') { $service['payment_mode'] = 'both'; $changed = true; }
