@@ -683,7 +683,15 @@ function uaam_apply_user_layout() {
             'saving' => uaam_text('Збереження…', 'Saving…'),
             'saved' => uaam_text('Меню збережено', 'Menu saved'),
             'error' => uaam_text('Помилка збереження', 'Could not save menu'),
-            'off' => uaam_text('Вимкнути режим', 'Turn off mode')
+            'off' => uaam_text('Вимкнути режим', 'Turn off mode'),
+            'group' => uaam_text('Введіть назву заголовка:', 'Enter group name:'),
+            'rename' => uaam_text('Перейменувати заголовок:', 'Rename heading:'),
+            'drag' => uaam_text('Перетягнути пункт меню', 'Drag menu item'),
+            'createGroup' => uaam_text('Створити групу', 'Create group'),
+            'undo' => uaam_text('Назад', 'Undo'),
+            'redo' => uaam_text('Вперед', 'Redo'),
+            'delete' => uaam_text('Видалити групу', 'Delete group'),
+            'hide' => uaam_text('Приховати пункт меню', 'Hide menu item')
         )
     );
     wp_register_script('uaam-reorder', false, array('jquery', 'jquery-ui-sortable'), UAAM_VERSION, true);
@@ -757,7 +765,7 @@ function uaam_apply_user_layout() {
       if(this.closest('.wp-submenu-head'))return;
       if(!this.querySelector('.uaam-live-handle')){
         var grip=document.createElement('span');grip.className='uaam-live-handle dashicons dashicons-move';
-        grip.setAttribute('title','Drag menu item');grip.setAttribute('aria-hidden','true');this.appendChild(grip);
+        grip.setAttribute('title',cfg.strings.drag||'Drag menu item');grip.setAttribute('aria-hidden','true');this.appendChild(grip);
       }
     });
   }
@@ -769,12 +777,12 @@ function uaam_apply_user_layout() {
       var actions=document.createElement('div');actions.className='uaam-live-actions';
       if(li.classList.contains('uaam-custom-group')){
         var rename=document.createElement('button');rename.type='button';rename.className='uaam-live-rename';rename.textContent='✎';
-        rename.setAttribute('title','Rename group');actions.appendChild(rename);
+        rename.setAttribute('title',cfg.strings.rename||'Rename group');actions.appendChild(rename);
         var remove=document.createElement('button');remove.type='button';remove.className='uaam-live-delete-group';remove.textContent='×';
-        remove.setAttribute('title','Delete group');actions.appendChild(remove);
+        remove.setAttribute('title',cfg.strings.delete||'Delete group');actions.appendChild(remove);
       }else{
         var hide=document.createElement('button');hide.type='button';hide.className='uaam-live-hide';hide.textContent='×';
-        hide.setAttribute('title','Hide menu item');actions.appendChild(hide);
+        hide.setAttribute('title',cfg.strings.hide||'Hide menu item');actions.appendChild(hide);
       }
       li.appendChild(actions);
     });
@@ -879,7 +887,7 @@ function uaam_apply_user_layout() {
     }).fail(function(){$button.text(cfg.strings.error);}).always(function(){setTimeout(function(){$button.prop('disabled',false).text(cfg.strings.save);},1600);});
   }
   function addGroup(){
-    var label=window.prompt('Group name:');if(!label||!label.trim())return;
+    var label=window.prompt(cfg.strings.group||'Group name:');if(!label||!label.trim())return;
     var li=document.createElement('li');li.className='wp-has-submenu uaam-custom-group';
     li.setAttribute('data-uaam-group','group-'+Date.now()+'-'+Math.floor(Math.random()*100000));
     var a=document.createElement('a');a.href='#';a.className='wp-has-submenu wp-not-current-submenu';
@@ -898,9 +906,9 @@ function uaam_apply_user_layout() {
     var oldStyle=document.getElementById('uaam-live-style');if(oldStyle)oldStyle.remove();
     var bar=document.createElement('div');bar.id='uaam-live-bar';
     var msg=document.createElement('span');msg.textContent='UA Admin Menu';
-    var add=document.createElement('button');add.type='button';add.className='button';add.textContent='+';add.title='Create group';
-    var undo=document.createElement('button');undo.type='button';undo.id='uaam-live-undo';undo.className='button';undo.textContent='↶';undo.title='Undo';undo.disabled=true;
-    var redo=document.createElement('button');redo.type='button';redo.id='uaam-live-redo';redo.className='button';redo.textContent='↷';redo.title='Redo';redo.disabled=true;
+    var add=document.createElement('button');add.type='button';add.className='button';add.textContent='+';add.title=cfg.strings.createGroup||'Create group';
+    var undo=document.createElement('button');undo.type='button';undo.id='uaam-live-undo';undo.className='button';undo.textContent='↶';undo.title=cfg.strings.undo||'Undo';undo.disabled=true;
+    var redo=document.createElement('button');redo.type='button';redo.id='uaam-live-redo';redo.className='button';redo.textContent='↷';redo.title=cfg.strings.redo||'Redo';redo.disabled=true;
     var save=document.createElement('button');save.type='button';save.className='button button-primary';save.textContent=cfg.strings.save;
     var off=document.createElement('button');off.type='button';off.className='button';off.textContent=cfg.strings.off;
     add.addEventListener('click',addGroup);
@@ -913,7 +921,7 @@ function uaam_apply_user_layout() {
       e.preventDefault();var li=this.closest('li');li.classList.toggle('wp-menu-open');li.classList.toggle('wp-has-current-submenu');
     }).on('click.uaamLive','.uaam-live-rename',function(e){
       e.preventDefault();e.stopPropagation();var li=this.closest('li'),name=li.querySelector(':scope > a .wp-menu-name');
-      var value=window.prompt('Rename group:',name?name.textContent:'');if(value&&value.trim()){if(name)name.textContent=value.trim();var head=li.querySelector(':scope > ul .wp-submenu-head');if(head)head.textContent=value.trim();remember();}
+      var value=window.prompt(cfg.strings.rename||'Rename group:',name?name.textContent:'');if(value&&value.trim()){if(name)name.textContent=value.trim();var head=li.querySelector(':scope > ul .wp-submenu-head');if(head)head.textContent=value.trim();remember();}
     }).on('click.uaamLive','.uaam-live-delete-group',function(e){
       e.preventDefault();e.stopPropagation();var li=this.closest('li'),parent=li.parentNode,sub=li.querySelector(':scope > ul.wp-submenu');
       if(sub){listItems($(sub)).each(function(){parent.insertBefore(this,li);});}li.remove();remember();
