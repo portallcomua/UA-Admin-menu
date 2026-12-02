@@ -770,7 +770,7 @@ function uaam_apply_user_layout() {
   function applyLayout(){
     if(!cfg.layout||!cfg.layout.length)return;
     var menu=document.getElementById('adminmenu');if(!menu)return;
-    var original=Array.prototype.slice.call(menu.children),used={};
+    var original=Array.prototype.slice.call(menu.children),used={},hidden={};
     // Keep references to original menu entries before rebuilding nested lists.
     // A submenu can be detached before its children are rendered elsewhere.
     menuItemsBySlug={};renderedItems=[];
@@ -790,11 +790,19 @@ function uaam_apply_user_layout() {
       var item=anchor.closest('li');
       if(href&&item&&!menuItemsBySlug[href])menuItemsBySlug[href]=item;
     });
-    function mark(nodes){(nodes||[]).forEach(function(n){if(n.type==='item')used[n.id]=true;mark(n.children||[]);});}
-    mark(cfg.layout);
+    function markHidden(nodes){
+      (nodes||[]).forEach(function(n){
+        if(n.type==='item'&&n.hidden&&n.id)hidden[n.id]=true;
+        markHidden(n.children||[]);
+      });
+    }
+    markHidden(cfg.layout);
     var root=document.createElement('ul');root.id='adminmenu';
     render(cfg.layout,root);
-    original.forEach(function(li){if(!used[li.id]&&!li.classList.contains('wp-menu-separator'))root.appendChild(li);});
+    renderedItems.forEach(function(item){if(item&&item.id)used[item.id]=true;});
+    original.forEach(function(li){
+      if(!used[li.id]&&!hidden[li.id]&&!li.classList.contains('wp-menu-separator'))root.appendChild(li);
+    });
     menu.parentNode.replaceChild(root,menu);
   }
   function listItems($list){
