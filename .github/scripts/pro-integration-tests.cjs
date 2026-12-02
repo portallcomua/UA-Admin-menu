@@ -143,7 +143,7 @@ function findNode(nodes, id) {
     const savedGroupId = await savedGroupItem.getAttribute('data-id');
     const firstRootId = await admin.page.locator('#uaam-root > li').first().getAttribute('data-id');
     assert.notEqual(firstRootId, savedGroupId, 'new group starts below the existing group');
-    const sourceHandle = savedGroupItem.locator(':scope > .uaam-row .uaam-drag');
+    const sourceHandle = savedGroupItem.locator(':scope > .uaam-row');
     const targetRow = admin.page.locator('#uaam-root > li[data-id="toplevel_page_uaam-custom-test-docs"] > .uaam-row');
     await targetRow.scrollIntoViewIfNeeded();
     const sourceBox = await sourceHandle.boundingBox();
@@ -156,7 +156,7 @@ function findNode(nodes, id) {
     await admin.page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
     await admin.page.mouse.down();
     await admin.page.mouse.move(sourceBox.x + sourceBox.width / 2 + 12, sourceBox.y + sourceBox.height / 2 + 12, { steps: 8 });
-    await admin.page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + 3, { steps: 30 });
+    await admin.page.mouse.move(targetBox.x + 40, targetBox.y + 10, { steps: 30 });
     await admin.page.mouse.up();
     const dragDiagnostics = await admin.page.evaluate(() => ({
       events: window.__uaamSortEvents || [],
