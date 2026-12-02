@@ -1,0 +1,211 @@
+name: Generate WordPress.org listing assets
+
+on:
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - 'wordpress.org-assets/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: wordpress
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Check out the working branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mysqli, curl, gd, mbstring, xml, zip
+          coverage: none
+
+      - name: Install WordPress CLI and browser tooling
+        run: |
+          set -euo pipefail
+          curl -sSLo /usr/local/bin/wp https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
+          chmod +x /usr/local/bin/wp
+          python3 -m pip install --user pillow
+          npm install --prefix /tmp/uaam-playwright playwright
+          npx --prefix /tmp/uaam-playwright playwright install --with-deps chromium
+
+      - name: Generate icon and banner artwork
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          python3 .github/scripts/create-wordpress-assets.py
+
+      - name: Build the clean Free package for screenshot testing
+        run: |
+          set -euo pipefail
+          mkdir -p build/wp/ua-admin-menu
+          rsync -a ./ build/wp/ua-admin-menu/ \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='wordpress.org-assets/' \
+            --exclude='wordpress-org-assets/' \
+            --exclude='tests/' \
+            --exclude='build/' \
+            --exclude='dist/' \
+            --exclude='*.zip'
+          python3 .github/scripts/build-wordpress-org.py
+          test ! -f build/wp/ua-admin-menu/includes/uaam-pro.php
+
+      - name: Install WordPress 7.1.5 and activate the Free plugin
+        run: |
+          set -euo pipefail
+          WP_PATH="$RUNNER_TEMP/wordpress"
+          mkdir -p "$WP_PATH"
+          wp core download --version=7.1.5 --path="$WP_PATH"
+          wp config create --path="$WP_PATH" --dbname=wordpress --dbuser=root --dbpass=root --dbhost=127.0.0.1:3306 --skip-check
+          wp core install --path="$WP_PATH" --url=http://127.0.0.1:8080 --title="UA Admin Menu Screenshot Test" --admin_user=admin --admin_password=uaam-screenshot-password --admin_email=admin@example.test --skip-email
+          mkdir -p "$WP_PATH/wp-content/plugins"
+          cp -a build/wp/ua-admin-menu "$WP_PATH/wp-content/plugins/"
+          wp plugin activate ua-admin-menu --path="$WP_PATH"
+          mkdir -p "$WP_PATH/wp-content/mu-plugins"
+          cp .github/scripts/screenshot-menu-mu-plugin.php "$WP_PATH/wp-content/mu-plugins/uaam-screenshot-menu.php"
+          wp eval-file .github/scripts/setup-screenshots.php --path="$WP_PATH"
+          echo "WP_PATH=$WP_PATH" >> "$GITHUB_ENV"
+
+      - name: Capture real WordPress admin screenshots
+        env:
+          NODE_PATH: /tmp/uaam-playwright/node_modules
+        run: |
+          set -euo pipefail
+          php -S 127.0.0.1:8080 -t "$WP_PATH" > "$RUNNER_TEMP/wp-server.log" 2>&1 &
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8080/wp-login.php >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8080/wp-login.php >/dev/null
+          node .github/scripts/capture-screenshots.cjs
+          test -f wordpress.org-assets/screenshot-1.png
+          test -f wordpress.org-assets/screenshot-2.png
+          test -f wordpress.org-assets/screenshot-3.png
+          test -f wordpress.org-assets/screenshot-4.png
+          test -f wordpress.org-assets/screenshot-5.png
+          test -f wordpress.org-assets/screenshot-6.png
+
+      - name: Run official Plugin Check against the Free build
+        run: |
+          set -euo pipefail
+          wp plugin install plugin-check --activate --path="$WP_PATH"
+          wp --path="$WP_PATH" --require="$WP_PATH/wp-content/plugins/plugin-check/cli.php" plugin check ua-admin-menu --format=json > "$RUNNER_TEMP/plugin-check.json"
+          cat "$RUNNER_TEMP/plugin-check.json"
+
+      - name: Validate WordPress integration fixtures
+        run: |
+          set -euo pipefail
+          php -l .github/scripts/setup-screenshots.php
+          php -l .github/scripts/screenshot-menu-mu-plugin.php
+          php -l .github/scripts/pro-test-mu-plugin.php
+          php -l .github/scripts/setup-pro-test.php
+          php -l .github/scripts/verify-pro-test.php
+
+      - name: Build and activate the PRO package in WordPress
+        run: |
+          set -euo pipefail
+          mkdir -p build/pro/ua-admin-menu
+          rsync -a ./ build/pro/ua-admin-menu/ \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='wordpress.org-assets/' \
+            --exclude='.wordpress-org/' \
+            --exclude='wordpress-org-assets/' \
+            --exclude='readme.txt' \
+            --exclude='README.md' \
+            --exclude='README' \
+            --exclude='tests/' \
+            --exclude='build/' \
+            --exclude='dist/' \
+            --exclude='*.zip'
+          test -f build/pro/ua-admin-menu/includes/uaam-pro.php
+          wp plugin deactivate ua-admin-menu --path="$WP_PATH"
+          rm -rf "$WP_PATH/wp-content/plugins/ua-admin-menu"
+          mkdir -p "$WP_PATH/wp-content/mu-plugins"
+          cp .github/scripts/pro-test-mu-plugin.php "$WP_PATH/wp-content/mu-plugins/uaam-pro-test.php"
+          cp -a build/pro/ua-admin-menu "$WP_PATH/wp-content/plugins/"
+          wp plugin activate ua-admin-menu --path="$WP_PATH"
+          wp eval-file .github/scripts/setup-pro-test.php --path="$WP_PATH"
+
+      - name: Test PRO features in the real WordPress installation
+        env:
+          NODE_PATH: /tmp/uaam-playwright/node_modules
+        run: |
+          set -euo pipefail
+          if ! curl -fsS http://127.0.0.1:8080/wp-login.php >/dev/null 2>&1; then
+            php -S 127.0.0.1:8080 -t "$WP_PATH" > "$RUNNER_TEMP/wp-pro-server.log" 2>&1 &
+            for i in $(seq 1 40); do
+              if curl -fsS http://127.0.0.1:8080/wp-login.php >/dev/null 2>&1; then break; fi
+              sleep 1
+            done
+          fi
+          node .github/scripts/pro-integration-tests.cjs
+          wp eval-file .github/scripts/verify-pro-test.php --path="$WP_PATH"
+
+      - name: Validate WordPress.org asset dimensions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          expected = {
+              "icon-128x128.png": (128, 128),
+              "icon-256x256.png": (256, 256),
+              "banner-772x250.png": (772, 250),
+              "banner-1544x500.png": (1544, 500),
+          }
+          for name, dimensions in expected.items():
+              path = Path("wordpress.org-assets") / name
+              if not path.is_file() or Image.open(path).size != dimensions:
+                  raise SystemExit(f"Invalid or missing WordPress.org asset: {name}")
+          for index in range(1, 7):
+              path = Path("wordpress.org-assets") / f"screenshot-{index}.png"
+              minimum_width = 350 if index == 6 else 700
+              if not path.is_file() or Image.open(path).width < minimum_width:
+                  raise SystemExit(f"Invalid screenshot: {path}")
+          print("All WordPress.org listing assets validated.")
+          PY
+
+      - name: Upload listing assets for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: ua-admin-menu-wordpress-org-assets
+          path: wordpress.org-assets/
+          if-no-files-found: error
+
+      - name: Commit generated assets to the working branch
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          TARGET_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add wordpress.org-assets/*.png
+          if git diff --cached --quiet; then
+            echo "Listing assets are already up to date."
+            exit 0
+          fi
+          git commit -m "Add generated WordPress.org listing assets [skip ci]"
+          git fetch origin "$TARGET_BRANCH"
+          git rebase FETCH_HEAD
+          git push origin "HEAD:$TARGET_BRANCH"

@@ -13,49 +13,28 @@ function uaam_pro_service_id() {
 function uaam_pro_is_active() {
     $id = uaam_pro_service_id();
     $fn = '\\UAPM\\PayBox\\wcc_check_user_premium';
-    if ($id > 0 && function_exists($fn) && (bool) call_user_func($fn, get_current_user_id(), $id)) return true;
+    if ($id < 1 || !function_exists($fn)) return false;
 
-    // A paid production domain also authorizes its local development copy,
-    // provided the same purchaser account is used and the copied Pay Box
-    // payment record is still paid and active.
-    $host = strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST));
-    $is_local = in_array($host, array('localhost', '127.0.0.1', '::1'), true)
-        || (bool) preg_match('/\\.(local|test)$/', $host);
-    if (!$is_local || !$id) return false;
-    $class = '\\UAPM\\PayBox\\UPB_Freemius';
-    if (class_exists($class) && call_user_func(array($class, 'get_domain_license'), $id, 'uaserver.pp.ua')) return true;
-
-    $user = wp_get_current_user();
-    if (!$user || !is_email($user->user_email)) return false;
-    $map = get_option('uapm_paybox_project_map', array());
-    $project_id = 0;
-    foreach ((array) $map as $pid => $service_id) {
-        if ((int) $service_id === $id) { $project_id = (int) $pid; break; }
-    }
-    if (!$project_id) return false;
-
-    global $wpdb;
-    $payments = $wpdb->prefix . 'uapm_payments';
-    $exists = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($payments)));
-    if ($exists !== $payments) return false;
-    $targets = $wpdb->get_col($wpdb->prepare(
-        "SELECT activation_target FROM {$payments} WHERE project_id=%d AND LOWER(customer_email)=LOWER(%s) AND activation_type='domain' AND payment_status='paid' AND activation_status='active'",
-        $project_id,
-        $user->user_email
-    ));
-    $class = '\\UAPM\\PayBox\\UPB_Freemius';
-    if (!$targets || !class_exists($class)) return false;
-    foreach ($targets as $target) {
-        if (call_user_func(array($class, 'get_domain_license'), $id, $target)) return true;
-    }
-    return false;
+    // UA Pay Box is the single source of truth. Its domain-bound license
+    // authorizes every administrator on the purchased production domain;
+    // its local-copy rule requires the same purchaser account/email.
+    return (bool) call_user_func($fn, get_current_user_id(), $id);
 }
 
 function uaam_pro_can_edit_layout() {
-    if (!uaam_pro_is_active()) return true;
     $lock = get_option('uaam_pro_menu_lock', array());
     if (empty($lock['locked'])) return true;
-    return (int) ($lock['owner'] ?? 0) === get_current_user_id();
+    $owner_id = absint($lock['owner'] ?? 0);
+    if ($owner_id < 1 || !get_user_by('id', $owner_id)) return true;
+    // Once locked, only its owner may edit, regardless of other admins'
+    // license state. The owner can always recover or release their own lock.
+    return $owner_id === get_current_user_id();
+}
+
+function uaam_pro_require_unlocked_layout() {
+    if (!uaam_pro_can_edit_layout()) {
+        wp_die(esc_html(uaam_text('Структуру меню заблоковано іншим адміністратором.', 'The menu structure is locked by another administrator.')), '', array('response' => 403));
+    }
 }
 
 function uaam_pro_roles() {
@@ -75,6 +54,31 @@ function uaam_pro_render_tools() {
     $tree = function_exists('uaam_get_menu_tree') ? uaam_get_menu_tree() : array();
     $roles = uaam_pro_roles();
     echo '<div class="uaam-pro-tools" id="uaam-pro-tools"><h2>' . esc_html(uaam_text('Розширені налаштування PRO', 'PRO advanced settings')) . '</h2>';
+
+    // Store a complete menu arrangement for a selected role. This is distinct
+    // from the role visibility rules below.
+    $role_layouts = get_option('uaam_pro_role_layouts', array());
+    echo '<section class="uaam-pro-section"><h3>' . esc_html(uaam_text('Окрема структура меню для ролі', 'Separate menu layout for a role')) . '</h3>';
+    echo '<p>' . esc_html(uaam_text('Можна призначити поточний особистий макет ролі або вибрати роль у редакторі меню вище й редагувати її структуру безпосередньо.', 'Assign your current personal layout to a role, or select a role in the menu editor above and edit that role layout directly.')) . '</p>';
+    echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_save_role_layout">';
+    wp_nonce_field('uaam_pro_save_role_layout');
+    echo '<select name="role" required>';
+    foreach ($roles as $role_slug => $role_data) {
+        echo '<option value="' . esc_attr($role_slug) . '">' . esc_html(translate_user_role($role_data['name'])) . '</option>';
+    }
+    echo '</select> <button class="button button-primary">' . esc_html(uaam_text('Призначити поточне меню цій ролі', 'Assign current menu to this role')) . '</button></form>';
+    if ($role_layouts) {
+        echo '<ul>';
+        foreach ($role_layouts as $role_slug => $role_layout) {
+            $role_name = isset($roles[$role_slug]['name']) ? translate_user_role($roles[$role_slug]['name']) : $role_slug;
+            echo '<li>' . esc_html($role_name) . ' — <form class="uaam-inline-form" method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_delete_role_layout"><input type="hidden" name="role" value="' . esc_attr($role_slug) . '">';
+            wp_nonce_field('uaam_pro_delete_role_layout');
+            echo '<button class="button-link-delete">' . esc_html(uaam_text('Видалити структуру ролі', 'Remove role layout')) . '</button></form></li>';
+        }
+        echo '</ul>';
+    }
+    echo '</section>';
+
     echo '<section class="uaam-pro-section"><h3>' . esc_html(uaam_text('Доступ до пунктів меню за ролями', 'Menu access by role')) . '</h3>';
     echo '<p>' . esc_html(uaam_text('Якщо для пункту не вибрано ролі, він доступний усім ролям, яким його дозволяє WordPress.', 'If no roles are selected, the item remains available to all roles permitted by WordPress.')) . '</p>';
     echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_save_roles">';
@@ -143,14 +147,14 @@ function uaam_pro_render_tools() {
     echo '</section>';
 
     echo '<section class="uaam-pro-section"><h3>' . esc_html(uaam_text('Шаблони меню', 'Menu templates')) . '</h3>';
-    echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_save_template">';
+    echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_save_template"><input type="hidden" name="role" value="' . esc_attr(isset($_GET['uaam_edit_role']) ? sanitize_key(wp_unslash($_GET['uaam_edit_role'])) : '') . '">';
     wp_nonce_field('uaam_pro_save_template');
     echo '<input required name="template_name" type="text" class="regular-text" placeholder="' . esc_attr(uaam_text('Назва шаблону', 'Template name')) . '"> <button class="button">' . esc_html(uaam_text('Зберегти поточне меню як шаблон', 'Save current layout as template')) . '</button></form>';
     if ($templates) {
         foreach ($templates as $key => $template) {
             echo '<div class="uaam-pro-template"><strong>' . esc_html($template['name'] ?? '') . '</strong><form class="uaam-inline-form" method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_apply_template"><input type="hidden" name="key" value="' . esc_attr($key) . '">';
             wp_nonce_field('uaam_pro_apply_template');
-            echo '<button class="button">' . esc_html(uaam_text('Застосувати', 'Apply')) . '</button></form><form class="uaam-inline-form" method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_delete_template"><input type="hidden" name="key" value="' . esc_attr($key) . '">';
+            echo '<input type="hidden" name="role" value="' . esc_attr(isset($_GET['uaam_edit_role']) ? sanitize_key(wp_unslash($_GET['uaam_edit_role'])) : '') . '"><button class="button">' . esc_html(uaam_text('Застосувати', 'Apply')) . '</button></form><form class="uaam-inline-form" method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_delete_template"><input type="hidden" name="key" value="' . esc_attr($key) . '">';
             wp_nonce_field('uaam_pro_delete_template');
             echo '<button class="button-link-delete">' . esc_html(uaam_text('Видалити', 'Delete')) . '</button></form></div>';
         }
@@ -165,9 +169,15 @@ function uaam_pro_render_tools() {
 
     echo '<section class="uaam-pro-section"><h3>' . esc_html(uaam_text('Захист структури меню', 'Protect menu structure')) . '</h3>';
     echo '<p>' . esc_html(uaam_text('Блокування не дозволяє іншим адміністраторам змінювати збережену структуру. Власник блокування зможе редагувати її.', 'Locking prevents other administrators from changing the saved structure. The lock owner can still edit it.')) . '</p>';
-    echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_toggle_lock">';
-    wp_nonce_field('uaam_pro_toggle_lock');
-    echo '<button class="button ' . (!empty($lock['locked']) ? 'button-secondary' : 'button-primary') . '">' . esc_html(!empty($lock['locked']) ? uaam_text('Розблокувати меню', 'Unlock menu') : uaam_text('Заблокувати меню для інших адміністраторів', 'Lock menu for other administrators')) . '</button></form>';
+    $lock_owner_id = (int) ($lock['owner'] ?? 0);
+    $lock_owner = $lock_owner_id ? get_userdata($lock_owner_id) : false;
+    if (!empty($lock['locked']) && $lock_owner && $lock_owner_id !== get_current_user_id()) {
+        echo '<p class="notice notice-warning inline">' . esc_html(sprintf(uaam_text('Меню заблоковано адміністратором: %s.', 'Menu locked by administrator: %s.'), $lock_owner->display_name)) . '</p>';
+    } else {
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uaam_pro_toggle_lock">';
+        wp_nonce_field('uaam_pro_toggle_lock');
+        echo '<button class="button ' . (!empty($lock['locked']) ? 'button-secondary' : 'button-primary') . '">' . esc_html(!empty($lock['locked']) ? uaam_text('Розблокувати меню', 'Unlock menu') : uaam_text('Заблокувати меню для інших адміністраторів', 'Lock menu for other administrators')) . '</button></form>';
+    }
     echo '</section></div>';
 }
 
@@ -179,8 +189,12 @@ function uaam_pro_register_custom_links() {
         $url = esc_url_raw($link['url'] ?? '');
         $cap = sanitize_key($link['capability'] ?? 'manage_options');
         if (!$label || !$url || !wp_http_validate_url($url)) continue;
-        add_menu_page($label, $label, $cap, 'uaam-custom-' . sanitize_key($key), function() use ($url) {
-            if (!current_user_can('manage_options') && !current_user_can('read')) wp_die(esc_html__('Access denied.', 'ua-admin-menu'));
+        add_menu_page($label, $label, $cap, 'uaam-custom-' . sanitize_key($key), function() use ($url, $cap) {
+            // Re-check the exact capability when the page callback is invoked;
+            // do not treat the generic "read" capability as sufficient.
+            if (!current_user_can($cap)) {
+                wp_die(esc_html__('Access denied.', 'ua-admin-menu'), '', array('response' => 403));
+            }
             wp_redirect($url);
             exit;
         }, sanitize_html_class($link['icon'] ?? 'dashicons-admin-links'), 80);
@@ -227,20 +241,52 @@ function uaam_pro_apply_role_rules() {
 add_action('admin_menu', 'uaam_pro_apply_role_rules', 99999);
 
 function uaam_pro_post_guard($action) {
-    if (!current_user_can('manage_options')) wp_die('Forbidden', 403);
+    if (!current_user_can('manage_options')) wp_die('Forbidden', '', array('response' => 403));
     check_admin_referer($action);
-    if (!uaam_pro_is_active()) wp_die(esc_html(uaam_text('Потрібна активна ліцензія PRO.', 'An active PRO license is required.')), 403);
+    if (!uaam_pro_is_active()) wp_die(esc_html(uaam_text('Потрібна активна ліцензія PRO.', 'An active PRO license is required.')), '', array('response' => 403));
 }
 function uaam_pro_redirect() {
-    wp_safe_redirect(admin_url('options-general.php?page=' . UAAM_SLUG . '#uaam-pro-tools'));
+    $url = admin_url('options-general.php?page=' . UAAM_SLUG);
+    $role = isset($_POST['role']) ? sanitize_key(wp_unslash($_POST['role'])) : '';
+    if ($role !== '' && isset(uaam_pro_roles()[$role])) {
+        $url = add_query_arg('uaam_edit_role', $role, $url);
+    }
+    wp_safe_redirect($url . '#uaam-pro-tools');
     exit;
 }
+function uaam_pro_save_role_layout() {
+    uaam_pro_post_guard('uaam_pro_save_role_layout');
+    uaam_pro_require_unlocked_layout();
+    $role = sanitize_key(wp_unslash($_POST['role'] ?? ''));
+    $roles = uaam_pro_roles();
+    if (!$role || !isset($roles[$role])) wp_die(esc_html(uaam_text('Невідома роль WordPress.', 'Unknown WordPress role.')), '', array('response' => 400));
+    $layout = uaam_user_layout();
+    if (!$layout) wp_die(esc_html(uaam_text('Спочатку збережіть структуру в основному редакторі.', 'Save a layout in the main editor first.')), '', array('response' => 400));
+    $layouts = get_option('uaam_pro_role_layouts', array());
+    $layouts[$role] = uaam_sanitize_layout($layout, 0);
+    update_option('uaam_pro_role_layouts', $layouts, false);
+    uaam_pro_redirect();
+}
+add_action('admin_post_uaam_pro_save_role_layout', 'uaam_pro_save_role_layout');
+
+function uaam_pro_delete_role_layout() {
+    uaam_pro_post_guard('uaam_pro_delete_role_layout');
+    uaam_pro_require_unlocked_layout();
+    $role = sanitize_key(wp_unslash($_POST['role'] ?? ''));
+    $layouts = get_option('uaam_pro_role_layouts', array());
+    unset($layouts[$role]);
+    update_option('uaam_pro_role_layouts', $layouts, false);
+    uaam_pro_redirect();
+}
+add_action('admin_post_uaam_pro_delete_role_layout', 'uaam_pro_delete_role_layout');
+
 function uaam_pro_save_roles() {
     uaam_pro_post_guard('uaam_pro_save_roles');
+    uaam_pro_require_unlocked_layout();
     $in = isset($_POST['rules']) ? wp_unslash($_POST['rules']) : array();
     $out = array();
     foreach ((array) $in as $id => $rule) {
-        $id = sanitize_text_field($id);
+        $id = uaam_sanitize_menu_id($id);
         $roles = array_values(array_intersect(array_map('sanitize_key', (array) ($rule['roles'] ?? array())), array_keys(uaam_pro_roles())));
         if ($id !== '') $out[$id] = array('roles' => $roles);
     }
@@ -251,6 +297,7 @@ add_action('admin_post_uaam_pro_save_roles', 'uaam_pro_save_roles');
 
 function uaam_pro_add_link() {
     uaam_pro_post_guard('uaam_pro_add_link');
+    uaam_pro_require_unlocked_layout();
     $label = sanitize_text_field(wp_unslash($_POST['label'] ?? ''));
     $url = esc_url_raw(wp_unslash($_POST['url'] ?? ''));
     $icon = sanitize_html_class(wp_unslash($_POST['icon'] ?? 'dashicons-admin-links'));
@@ -267,6 +314,7 @@ add_action('admin_post_uaam_pro_add_link', 'uaam_pro_add_link');
 
 function uaam_pro_update_link() {
     uaam_pro_post_guard('uaam_pro_update_link');
+    uaam_pro_require_unlocked_layout();
     $key = sanitize_key(wp_unslash($_POST['key'] ?? ''));
     $links = get_option('uaam_pro_custom_links', array());
     $label = sanitize_text_field(wp_unslash($_POST['label'] ?? ''));
@@ -283,6 +331,7 @@ add_action('admin_post_uaam_pro_update_link', 'uaam_pro_update_link');
 
 function uaam_pro_delete_link() {
     uaam_pro_post_guard('uaam_pro_delete_link');
+    uaam_pro_require_unlocked_layout();
     $key = sanitize_key(wp_unslash($_POST['key'] ?? ''));
     $links = get_option('uaam_pro_custom_links', array());
     unset($links[$key]);
@@ -295,8 +344,13 @@ function uaam_pro_save_template() {
     uaam_pro_post_guard('uaam_pro_save_template');
     $name = sanitize_text_field(wp_unslash($_POST['template_name'] ?? ''));
     if ($name) {
+        $layout = uaam_user_layout();
+        $role = sanitize_key(wp_unslash($_POST['role'] ?? ''));
+        $role_layouts = get_option('uaam_pro_role_layouts', array());
+        $roles = uaam_pro_roles();
+        if ($role !== '' && isset($roles[$role], $role_layouts[$role]) && is_array($role_layouts[$role])) $layout = $role_layouts[$role];
         $templates = get_option('uaam_pro_templates', array());
-        $templates['tpl_' . wp_generate_password(8, false, false)] = array('name' => $name, 'layout' => uaam_user_layout());
+        $templates['tpl_' . wp_generate_password(8, false, false)] = array('name' => $name, 'layout' => uaam_sanitize_layout($layout, 0));
         update_option('uaam_pro_templates', $templates, false);
     }
     uaam_pro_redirect();
@@ -307,8 +361,19 @@ function uaam_pro_apply_template() {
     uaam_pro_post_guard('uaam_pro_apply_template');
     $key = sanitize_key(wp_unslash($_POST['key'] ?? ''));
     $templates = get_option('uaam_pro_templates', array());
-    if (function_exists('uaam_pro_can_edit_layout') && !uaam_pro_can_edit_layout()) wp_die(esc_html(uaam_text('Структуру меню заблоковано іншим адміністратором.', 'The menu structure is locked by another administrator.')), 403);
-    if (isset($templates[$key]['layout']) && is_array($templates[$key]['layout'])) update_user_meta(get_current_user_id(), 'uaam_menu_layout', uaam_sanitize_layout($templates[$key]['layout'], 0));
+    uaam_pro_require_unlocked_layout();
+    if (isset($templates[$key]['layout']) && is_array($templates[$key]['layout'])) {
+        $layout = uaam_sanitize_layout($templates[$key]['layout'], 0);
+        $role = sanitize_key(wp_unslash($_POST['role'] ?? ''));
+        $roles = uaam_pro_roles();
+        if ($role !== '' && isset($roles[$role])) {
+            $role_layouts = get_option('uaam_pro_role_layouts', array());
+            $role_layouts[$role] = $layout;
+            update_option('uaam_pro_role_layouts', $role_layouts, false);
+        } else {
+            update_user_meta(get_current_user_id(), 'uaam_menu_layout', $layout);
+        }
+    }
     uaam_pro_redirect();
 }
 add_action('admin_post_uaam_pro_apply_template', 'uaam_pro_apply_template');
@@ -325,7 +390,29 @@ add_action('admin_post_uaam_pro_delete_template', 'uaam_pro_delete_template');
 
 function uaam_pro_export() {
     uaam_pro_post_guard('uaam_pro_export');
-    $data = array('version' => UAAM_VERSION, 'layout' => uaam_user_layout(), 'role_rules' => get_option('uaam_pro_role_rules', array()), 'custom_links' => get_option('uaam_pro_custom_links', array()), 'templates' => get_option('uaam_pro_templates', array()), 'user_hidden' => get_option('uaam_pro_user_hidden', array()));
+    $user_layouts_export = array();
+    foreach (get_users(array('fields' => array('ID', 'user_login', 'user_email'), 'meta_key' => 'uaam_menu_layout', 'meta_compare' => 'EXISTS')) as $user) {
+        $user_layout = get_user_meta((int) $user->ID, 'uaam_menu_layout', true);
+        if (!is_array($user_layout) || !$user_layout) continue;
+        $user_layouts_export['user-' . (int) $user->ID] = array(
+            'user_login' => $user->user_login,
+            'user_email' => $user->user_email,
+            'layout' => uaam_sanitize_layout($user_layout, 0)
+        );
+    }
+
+    $user_hidden_export = array();
+    foreach ((array) get_option('uaam_pro_user_hidden', array()) as $user_id => $ids) {
+        $user = get_userdata(absint($user_id));
+        if (!$user) continue;
+        $key = 'user-' . absint($user->ID);
+        $user_hidden_export[$key] = array(
+            'user_login' => $user->user_login,
+            'user_email' => $user->user_email,
+            'hidden_ids' => array_values(array_unique(array_map('uaam_sanitize_menu_id', (array) $ids)))
+        );
+    }
+    $data = array('version' => UAAM_VERSION, 'layout' => uaam_user_layout(), 'user_layouts' => $user_layouts_export, 'role_layouts' => get_option('uaam_pro_role_layouts', array()), 'role_rules' => get_option('uaam_pro_role_rules', array()), 'custom_links' => get_option('uaam_pro_custom_links', array()), 'templates' => get_option('uaam_pro_templates', array()), 'user_hidden' => $user_hidden_export);
     nocache_headers();
     header('Content-Type: application/json; charset=utf-8');
     header('Content-Disposition: attachment; filename="ua-admin-menu-settings.json"');
@@ -336,13 +423,99 @@ add_action('admin_post_uaam_pro_export', 'uaam_pro_export');
 
 function uaam_pro_import() {
     uaam_pro_post_guard('uaam_pro_import');
-    $raw = wp_unslash($_POST['settings_json'] ?? '');
-    $data = json_decode($raw, true);
-    if (!is_array($data) || empty($data['layout']) || !is_array($data['layout'])) wp_die(esc_html(uaam_text('Некоректний JSON налаштувань.', 'Invalid settings JSON.')), 400);
-    update_user_meta(get_current_user_id(), 'uaam_menu_layout', uaam_sanitize_layout($data['layout'], 0));
-    foreach (array('role_rules' => 'uaam_pro_role_rules', 'custom_links' => 'uaam_pro_custom_links', 'templates' => 'uaam_pro_templates', 'user_hidden' => 'uaam_pro_user_hidden') as $key => $option) {
-        if (isset($data[$key]) && is_array($data[$key])) update_option($option, $data[$key], false);
+    uaam_pro_require_unlocked_layout();
+    if (!isset($_POST['settings_json'])) {
+        wp_die(esc_html(uaam_text('Некоректний JSON.', 'Invalid JSON.')), '', array('response' => 400));
     }
+    $raw_input = wp_unslash($_POST['settings_json']);
+    if (!is_string($raw_input)) {
+        wp_die(esc_html(uaam_text('Некоректний JSON.', 'Invalid JSON.')), '', array('response' => 400));
+    }
+    if (strlen($raw_input) > 1048576) wp_die(esc_html(uaam_text('Файл налаштувань завеликий.', 'Settings file is too large.')), '', array('response' => 413));
+    $data = json_decode($raw_input, true);
+    if (!is_array($data) || !isset($data['layout']) || !is_array($data['layout'])) wp_die(esc_html(uaam_text('Некоректний JSON налаштувань.', 'Invalid settings JSON.')), '', array('response' => 400));
+    update_user_meta(get_current_user_id(), 'uaam_menu_layout', uaam_sanitize_layout($data['layout'], 0));
+
+    // Restore every exported user's personal layout by login/email so backups
+    // can move between WordPress sites whose numeric user IDs differ.
+    foreach ((array) ($data['user_layouts'] ?? array()) as $user_key => $entry) {
+        if (!is_array($entry) || !isset($entry['layout']) || !is_array($entry['layout'])) continue;
+        $login = sanitize_user($entry['user_login'] ?? (string) $user_key, true);
+        $email = sanitize_email($entry['user_email'] ?? '');
+        $target_user = $login !== '' ? get_user_by('login', $login) : false;
+        if (!$target_user && $email !== '') $target_user = get_user_by('email', $email);
+        if ($target_user) update_user_meta((int) $target_user->ID, 'uaam_menu_layout', uaam_sanitize_layout($entry['layout'], 0));
+    }
+
+    // Imported settings are untrusted input: validate each PRO data set
+    // instead of writing arbitrary JSON directly into WordPress options.
+    $valid_roles = array_keys(uaam_pro_roles());
+
+    $role_layouts = array();
+    foreach ((array) ($data['role_layouts'] ?? array()) as $role => $role_layout) {
+        $role = sanitize_key($role);
+        if (in_array($role, $valid_roles, true) && is_array($role_layout)) {
+            $role_layouts[$role] = uaam_sanitize_layout($role_layout, 0);
+        }
+    }
+    update_option('uaam_pro_role_layouts', $role_layouts, false);
+
+    $role_rules = array();
+    foreach ((array) ($data['role_rules'] ?? array()) as $id => $rule) {
+        $id = uaam_sanitize_menu_id($id);
+        if ($id === '' || !is_array($rule)) continue;
+        $allowed = array_values(array_intersect(array_map('sanitize_key', (array) ($rule['roles'] ?? array())), $valid_roles));
+        if ($allowed) $role_rules[$id] = array('roles' => $allowed);
+    }
+    update_option('uaam_pro_role_rules', $role_rules, false);
+
+    $custom_links = array();
+    foreach ((array) ($data['custom_links'] ?? array()) as $key => $link) {
+        if (!is_array($link)) continue;
+        $label = sanitize_text_field($link['label'] ?? '');
+        $url = esc_url_raw($link['url'] ?? '');
+        $cap = sanitize_key($link['capability'] ?? 'manage_options');
+        if (!$label || !$url || !wp_http_validate_url($url) || !in_array($cap, array('read','edit_posts','upload_files','manage_options'), true)) continue;
+        $custom_links[sanitize_key($key)] = array(
+            'label' => $label,
+            'url' => $url,
+            'icon' => sanitize_html_class($link['icon'] ?? 'dashicons-admin-links'),
+            'capability' => $cap,
+            'new_tab' => !empty($link['new_tab']) ? 1 : 0
+        );
+    }
+    update_option('uaam_pro_custom_links', $custom_links, false);
+
+    $templates = array();
+    foreach ((array) ($data['templates'] ?? array()) as $key => $template) {
+        if (!is_array($template) || empty($template['name']) || !isset($template['layout']) || !is_array($template['layout'])) continue;
+        $templates[sanitize_key($key)] = array(
+            'name' => sanitize_text_field($template['name']),
+            'layout' => uaam_sanitize_layout($template['layout'], 0)
+        );
+    }
+    update_option('uaam_pro_templates', $templates, false);
+
+    $user_hidden = array();
+    foreach ((array) ($data['user_hidden'] ?? array()) as $user_key => $entry) {
+        // New backups identify users by login/email so they can be restored
+        // on another WordPress installation with different numeric user IDs.
+        if (is_array($entry)) {
+            $login = sanitize_user($entry['user_login'] ?? (string) $user_key, true);
+            $email = sanitize_email($entry['user_email'] ?? '');
+            $user = $login !== '' ? get_user_by('login', $login) : false;
+            if (!$user && $email !== '') $user = get_user_by('email', $email);
+            $ids = $entry['hidden_ids'] ?? array();
+        } else {
+            // Backward compatibility with backups created before 1.2.
+            $user = get_user_by('id', absint($user_key));
+            $ids = $entry;
+        }
+        if (!$user) continue;
+        $user_hidden[(int) $user->ID] = array_values(array_unique(array_map('uaam_sanitize_menu_id', (array) $ids)));
+    }
+    update_option('uaam_pro_user_hidden', $user_hidden, false);
+
     uaam_pro_redirect();
 }
 add_action('admin_post_uaam_pro_import', 'uaam_pro_import');
@@ -350,9 +523,10 @@ add_action('admin_post_uaam_pro_import', 'uaam_pro_import');
 
 function uaam_pro_save_user_hidden() {
     uaam_pro_post_guard('uaam_pro_save_user_hidden');
+    uaam_pro_require_unlocked_layout();
     $user_id = absint($_POST['user_id'] ?? 0);
-    if (!$user_id || !get_user_by('id', $user_id)) wp_die('Invalid user', 400);
-    $hidden = array_values(array_unique(array_map('sanitize_text_field', (array) wp_unslash($_POST['hidden_ids'] ?? array()))));
+    if (!$user_id || !get_user_by('id', $user_id)) wp_die('Invalid user', '', array('response' => 400));
+    $hidden = array_values(array_unique(array_map('uaam_sanitize_menu_id', (array) wp_unslash($_POST['hidden_ids'] ?? array()))));
     $map = get_option('uaam_pro_user_hidden', array());
     $map[$user_id] = $hidden;
     update_option('uaam_pro_user_hidden', $map, false);
@@ -366,15 +540,25 @@ add_action('admin_footer', function() {
     $targets = array();
     foreach ($links as $key => $link) if (!empty($link['new_tab'])) $targets[] = 'uaam-custom-' . sanitize_key($key);
     if (!$targets) return;
-    echo '<script>(function(){var ids=' . wp_json_encode($targets) . ';ids.forEach(function(id){var a=document.querySelector("#adminmenu a[href*=\\"" + id + "\\"]");if(a)a.target="_blank";});})();</script>';
+    echo '<script>(function(){var ids=' . wp_json_encode($targets) . ';ids.forEach(function(id){var a=document.querySelector("#adminmenu a[href*=\\"" + id + "\\"]");if(a){a.target="_blank";a.rel="noopener noreferrer";}});})();</script>';
 }, 100);
 
 function uaam_pro_toggle_lock() {
-    uaam_pro_post_guard('uaam_pro_toggle_lock');
+    if (!current_user_can('manage_options')) wp_die('Forbidden', '', array('response' => 403));
+    check_admin_referer('uaam_pro_toggle_lock');
     $lock = get_option('uaam_pro_menu_lock', array());
-    if (!empty($lock['locked']) && (int) ($lock['owner'] ?? 0) === get_current_user_id()) {
+    if (!empty($lock['locked'])) {
+        $owner_id = absint($lock['owner'] ?? 0);
+        if ($owner_id !== get_current_user_id() && get_user_by('id', $owner_id)) {
+            wp_die(esc_html(uaam_text('Меню заблоковано іншим адміністратором. Лише власник блокування може його зняти.', 'The menu is locked by another administrator. Only the lock owner can release it.')), '', array('response' => 403));
+        }
+        // The owner can always release their lock, even if the license expired.
+        // A lock owned by a deleted account is recoverable by another admin.
         update_option('uaam_pro_menu_lock', array('locked' => 0, 'owner' => 0), false);
     } else {
+        if (!uaam_pro_is_active()) {
+            wp_die(esc_html(uaam_text('Для блокування потрібна активна ліцензія PRO.', 'An active PRO license is required to lock the menu.')), '', array('response' => 403));
+        }
         update_option('uaam_pro_menu_lock', array('locked' => 1, 'owner' => get_current_user_id(), 'time' => time()), false);
     }
     uaam_pro_redirect();

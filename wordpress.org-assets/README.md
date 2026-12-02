@@ -1,16 +1,16 @@
-# WordPress.org directory assets
+# WordPress.org listing assets
 
-Required graphics:
-- icon-128x128.png
-- icon-256x256.png
-- banner-772x250.png
-- banner-1544x500.png
-- screenshot-1.png
-- screenshot-2.png
-- screenshot-3.png
+These graphics are kept outside the plugin runtime and are not included in either distribution ZIP.
 
-Screenshots must show the real UA Admin Menu interface and functionality.
+## Included files
 
-These files are copied to the WordPress.org SVN assets/ directory when the plugin is submitted. They are excluded from installable ZIP packages.
+- `icon-128x128.png` and `icon-256x256.png` — plugin directory icons.
+- `banner-772x250.png` and `banner-1544x500.png` — plugin directory banners.
+- `screenshot-1.png` through `screenshot-6.png` — genuine screenshots captured from a clean WordPress 7.1.5 installation running the Free build.
+- `readme-uk.md` — complete Ukrainian translation of the WordPress.org listing text; `readme.txt` remains the English source listing.
 
-The WordPress.org Free ZIP must contain no payment, licensing, Freemius, UA Pay Box, Privat Konvert, PRO upsell, or PRO update code.
+## WordPress.org SVN
+
+After the plugin slug `ua-admin-menu` has been approved, copy these PNG files into the plugin's SVN `assets/` directory. Keep the files in this folder in GitHub as the source set for future listing updates.
+
+The plugin ZIP contains the root `readme.txt`; listing graphics remain separate. The Free package must contain no payment, licensing, Freemius, UA Pay Box, Privat Konvert, PRO upsell, or PRO updater code.
