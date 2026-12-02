@@ -29,8 +29,14 @@ const path = require('path');
 
     page.once('dialog', dialog => dialog.accept('Quick Links'));
     await page.click('#uaam-add-group');
+    const quickLinks = page.locator('#uaam-root li.uaam-sort-item[data-type="group"]').filter({ hasText: 'Quick Links' });
+    await quickLinks.waitFor();
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(out, 'screenshot-3.png'), fullPage: true });
+    await page.locator('#uaam-undo').click();
+    await page.waitForFunction(() => !Array.from(document.querySelectorAll('#uaam-root li.uaam-sort-item[data-type="group"]')).some(node => node.textContent.includes('Quick Links')));
+    await page.locator('#uaam-redo').click();
+    await quickLinks.waitFor();
 
     await page.goto(settings, { waitUntil: 'networkidle' });
     await page.locator('.uaam-live-setting form button').click();
