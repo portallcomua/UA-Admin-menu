@@ -239,7 +239,7 @@ function findNode(nodes, id) {
     await postNewItem.dragTo(qaPluginNestedList, { sourcePosition: { x: 8, y: 8 }, targetPosition: { x: 40, y: 12 } });
     const nestedPostNew = admin.page.locator('#uaam-root li[data-id="' + qaPluginId + '"] > ul > li[data-id="post-new.php"]');
     await nestedPostNew.waitFor();
-    await nestedPostNew.locator('.uaam-delete').click();
+    await nestedPostNew.locator(':scope > .uaam-row > .uaam-delete').click();
     assert.equal(await nestedPostNew.getAttribute('data-hidden'), '1', 'Delete marks a nested submenu item hidden');
 
     const saveResponsePromise = admin.page.waitForResponse(response =>
