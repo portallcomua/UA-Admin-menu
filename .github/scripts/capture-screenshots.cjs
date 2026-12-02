@@ -53,14 +53,24 @@ const path = require('path');
     const liveGroupSubmenu = liveGroupItem.locator(':scope > ul.wp-submenu');
     const postsHandle = page.locator('#adminmenu li#menu-posts > a .uaam-live-handle');
     await postsHandle.waitFor();
-    await postsHandle.dragTo(liveGroupSubmenu, {
-      sourcePosition: { x: 8, y: 8 },
-      targetPosition: { x: 70, y: 62 }
+    const liveSourceBox = await postsHandle.boundingBox();
+    const liveTargetBox = await liveGroupSubmenu.boundingBox();
+    if (!liveSourceBox || !liveTargetBox) throw new Error('Live sidebar drag source/target is not visible');
+    await page.evaluate(() => {
+      window.__uaamLiveSortEvents = [];
+      window.jQuery('#adminmenu, #adminmenu .wp-submenu').on('sortstart.uaamtest sortupdate.uaamtest sortstop.uaamtest sortreceive.uaamtest', event => window.__uaamLiveSortEvents.push(event.type));
     });
+    await page.mouse.move(liveSourceBox.x + liveSourceBox.width / 2, liveSourceBox.y + liveSourceBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(liveSourceBox.x + liveSourceBox.width / 2 + 10, liveSourceBox.y + liveSourceBox.height / 2 + 10, { steps: 8 });
+    await page.mouse.move(liveTargetBox.x + liveTargetBox.width / 2, liveTargetBox.y + liveTargetBox.height - 8, { steps: 30 });
+    await page.mouse.up();
     await page.waitForFunction(() => {
       const group = Array.from(document.querySelectorAll('#adminmenu .uaam-custom-group')).find(node => node.textContent.includes('Live Test Group'));
       return !!(group && group.querySelector(':scope > ul.wp-submenu > li#menu-posts'));
     });
+    const liveDragEvents = await page.evaluate(() => window.__uaamLiveSortEvents || []);
+    if (!liveDragEvents.includes('sortstop')) throw new Error('Live sidebar sortable did not finish the drag: ' + JSON.stringify(liveDragEvents));
     if (await liveGroup.count()) await liveGroup.click();
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(out, 'screenshot-5.png'), fullPage: true });
