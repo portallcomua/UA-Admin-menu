@@ -80,11 +80,10 @@ No. The Free version works inside WordPress and does not require an external acc
 
 = 1.2.0 =
 * Rebuilt live sidebar rendering to preserve nested menu structure and hidden submenu entries.
-* Improved role-specific menu layouts and PRO role editor.
-* Added validated PRO configuration import/export, including user layouts.
-* Strengthened custom menu link capability checks.
-* Added automated WordPress integration, package, and listing-asset checks.
-* Added complete WordPress.org screenshots, icon, and banner materials.
+* Improved live sidebar rendering for nested menu entries and hidden submenu items.
+* Improved menu layout merging when plugins add or remove admin menu entries.
+* Added automated WordPress compatibility and package validation.
+* Added updated WordPress.org screenshots, icon, and banner materials.
 
 = 1.1.3 =
 * Visual drag-and-drop menu editor with custom headings.
