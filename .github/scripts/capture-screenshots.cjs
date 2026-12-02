@@ -66,6 +66,30 @@ const path = require('path');
     await page.setViewportSize({ width: 1440, height: 1600 });
     await page.locator('#adminmenuwrap').evaluate(element => { element.scrollTop = 0; });
     await page.waitForTimeout(150);
+
+    // Move the new group to the top of the real WordPress menu first. This
+    // verifies live group reordering and keeps its empty drop zone visible.
+    const liveGroupHandle = liveGroupItem.locator(':scope > a .uaam-live-handle');
+    const dashboardAnchor = page.locator('#adminmenu li#menu-dashboard > a');
+    const groupHandleBox = await liveGroupHandle.boundingBox();
+    const dashboardBox = await dashboardAnchor.boundingBox();
+    if (!groupHandleBox || !dashboardBox) throw new Error('Live group reorder source/target is not visible');
+    await page.evaluate(() => {
+      window.__uaamGroupSortEvents = [];
+      window.jQuery('#adminmenu').on('sortstart.uaamgrouptest sortstop.uaamgrouptest', event => window.__uaamGroupSortEvents.push(event.type));
+    });
+    await page.mouse.move(groupHandleBox.x + groupHandleBox.width / 2, groupHandleBox.y + groupHandleBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(groupHandleBox.x + groupHandleBox.width / 2 + 8, groupHandleBox.y + groupHandleBox.height / 2 + 8, { steps: 6 });
+    await page.mouse.move(dashboardBox.x + 35, dashboardBox.y + 3, { steps: 30 });
+    await page.mouse.up();
+    await page.waitForFunction(() => {
+      const first = document.querySelector('#adminmenu > li');
+      return !!(first && first.classList.contains('uaam-custom-group') && first.textContent.includes('My Plugins'));
+    });
+    const groupSortEvents = await page.evaluate(() => window.__uaamGroupSortEvents || []);
+    if (!groupSortEvents.includes('sortstop')) throw new Error('Live sidebar group reorder did not finish: ' + JSON.stringify(groupSortEvents));
+
     const liveSourceBox = await pluginHandle.boundingBox();
     const liveTargetBox = await liveGroupSubmenu.boundingBox();
     if (!liveSourceBox || !liveTargetBox) throw new Error('Live sidebar drag source/target is not visible');
