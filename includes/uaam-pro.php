@@ -188,8 +188,12 @@ function uaam_pro_register_custom_links() {
         $url = esc_url_raw($link['url'] ?? '');
         $cap = sanitize_key($link['capability'] ?? 'manage_options');
         if (!$label || !$url || !wp_http_validate_url($url)) continue;
-        add_menu_page($label, $label, $cap, 'uaam-custom-' . sanitize_key($key), function() use ($url) {
-            if (!current_user_can('manage_options') && !current_user_can('read')) wp_die(esc_html__('Access denied.', 'ua-admin-menu'));
+        add_menu_page($label, $label, $cap, 'uaam-custom-' . sanitize_key($key), function() use ($url, $cap) {
+            // Re-check the exact capability when the page callback is invoked;
+            // do not treat the generic "read" capability as sufficient.
+            if (!current_user_can($cap)) {
+                wp_die(esc_html__('Access denied.', 'ua-admin-menu'), '', array('response' => 403));
+            }
             wp_redirect($url);
             exit;
         }, sanitize_html_class($link['icon'] ?? 'dashicons-admin-links'), 80);
