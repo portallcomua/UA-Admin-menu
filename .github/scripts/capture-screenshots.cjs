@@ -8,6 +8,10 @@ const path = require('path');
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+  page.on('pageerror', error => console.log('UAAM browser page error:', error.stack || error.message));
+  page.on('console', message => {
+    if (message.type() === 'error') console.log('UAAM browser console error:', message.text());
+  });
 
   try {
     await page.goto('http://127.0.0.1:8080/wp-login.php', { waitUntil: 'domcontentloaded' });
@@ -42,6 +46,13 @@ const path = require('path');
     await page.locator('.uaam-live-setting form button').click();
     await page.waitForLoadState('networkidle');
     await page.goto('http://127.0.0.1:8080/wp-admin/index.php', { waitUntil: 'networkidle' });
+    const liveState = await page.evaluate(() => ({
+      config: window.UAAM_REORDER ? { dragMode: window.UAAM_REORDER.dragMode, layoutCount: (window.UAAM_REORDER.layout || []).length } : null,
+      sortable: !!(window.jQuery && window.jQuery.fn.sortable),
+      menu: !!document.getElementById('adminmenu'),
+      bar: !!document.getElementById('uaam-live-bar')
+    }));
+    console.log('UAAM live sidebar state:', JSON.stringify(liveState));
     await page.locator('#uaam-live-bar').waitFor({ timeout: 10000 });
     await page.screenshot({ path: path.join(out, 'screenshot-4.png'), fullPage: true });
 
