@@ -152,6 +152,10 @@ function findNode(nodes, id) {
     }));
     console.log('UAAM group reorder diagnostics:', JSON.stringify(dragDiagnostics));
     await admin.page.waitForFunction(id => document.querySelector('#uaam-root > li[data-id="toplevel_page_uaam-custom-test-docs"]')?.previousElementSibling?.getAttribute('data-id') === id, savedGroupId, { timeout: 10000 });
+    await admin.page.locator('#uaam-undo').click();
+    await admin.page.waitForFunction(id => document.querySelector('#uaam-root > li[data-id="toplevel_page_uaam-custom-test-docs"]')?.previousElementSibling?.getAttribute('data-id') !== id, savedGroupId);
+    await admin.page.locator('#uaam-redo').click();
+    await admin.page.waitForFunction(id => document.querySelector('#uaam-root > li[data-id="toplevel_page_uaam-custom-test-docs"]')?.previousElementSibling?.getAttribute('data-id') === id, savedGroupId);
 
     const dashboardItem = admin.page.locator('#uaam-root > li[data-id="menu-dashboard"]');
     await dashboardItem.locator('.uaam-delete').click();
