@@ -45,16 +45,16 @@ const path = require('path');
     await page.locator('#uaam-live-bar').waitFor({ timeout: 10000 });
     await page.screenshot({ path: path.join(out, 'screenshot-4.png'), fullPage: true });
 
-    page.once('dialog', dialog => dialog.accept('Live Test Group'));
+    page.once('dialog', dialog => dialog.accept('My Plugins'));
     await page.locator('#uaam-live-bar button[title="Create group"]').click();
-    const liveTestGroup = page.locator('#adminmenu .uaam-custom-group').filter({ hasText: 'Live Test Group' });
+    const liveTestGroup = page.locator('#adminmenu .uaam-custom-group').filter({ hasText: 'My Plugins' });
     await liveTestGroup.waitFor();
     await page.locator('#uaam-live-undo').click();
-    await page.waitForFunction(() => !Array.from(document.querySelectorAll('#adminmenu .uaam-custom-group')).some(node => node.textContent.includes('Live Test Group')));
+    await page.waitForFunction(() => !Array.from(document.querySelectorAll('#adminmenu .uaam-custom-group')).some(node => node.textContent.includes('My Plugins')));
     await page.locator('#uaam-live-redo').click();
     await liveTestGroup.waitFor();
 
-    const liveGroupItem = page.locator('#adminmenu .uaam-custom-group').filter({ hasText: 'Live Test Group' });
+    const liveGroupItem = page.locator('#adminmenu .uaam-custom-group').filter({ hasText: 'My Plugins' });
     const liveGroup = liveGroupItem.locator(':scope > a');
     const liveGroupSubmenu = liveGroupItem.locator(':scope > ul.wp-submenu');
     const pluginHandle = page.locator('#adminmenu li#toplevel_page_uaam-screenshot-plugin > a .uaam-live-handle');
@@ -68,7 +68,7 @@ const path = require('path');
     const pointerDiagnostics = await page.evaluate(({ sx, sy }) => {
       const hit = document.elementFromPoint(sx, sy);
       const root = document.querySelector('#adminmenu');
-      const target = Array.from(document.querySelectorAll('#adminmenu .uaam-custom-group')).find(node => node.textContent.includes('Live Test Group'))?.querySelector(':scope > ul.wp-submenu');
+      const target = Array.from(document.querySelectorAll('#adminmenu .uaam-custom-group')).find(node => node.textContent.includes('My Plugins'))?.querySelector(':scope > ul.wp-submenu');
       const rootSortable = !!(window.jQuery && window.jQuery(root).data('ui-sortable'));
       return {
         viewport: { width: window.innerWidth, height: window.innerHeight },
@@ -89,7 +89,7 @@ const path = require('path');
     await page.mouse.move(liveTargetBox.x + liveTargetBox.width / 2, liveTargetBox.y + liveTargetBox.height - 8, { steps: 30 });
     await page.mouse.up();
     const liveDragDiagnostics = await page.evaluate(() => {
-      const group = Array.from(document.querySelectorAll('#adminmenu .uaam-custom-group')).find(node => node.textContent.includes('Live Test Group'));
+      const group = Array.from(document.querySelectorAll('#adminmenu .uaam-custom-group')).find(node => node.textContent.includes('My Plugins'));
       const pluginItem = document.querySelector('#toplevel_page_uaam-screenshot-plugin');
       return {
         events: window.__uaamLiveSortEvents || [],
@@ -100,7 +100,7 @@ const path = require('path');
     });
     console.log('UAAM live sidebar drag diagnostics:', JSON.stringify(liveDragDiagnostics));
     await page.waitForFunction(() => {
-      const group = Array.from(document.querySelectorAll('#adminmenu .uaam-custom-group')).find(node => node.textContent.includes('Live Test Group'));
+      const group = Array.from(document.querySelectorAll('#adminmenu .uaam-custom-group')).find(node => node.textContent.includes('My Plugins'));
       return !!(group && group.querySelector(':scope > ul.wp-submenu > li#toplevel_page_uaam-screenshot-plugin'));
     });
     if (!liveDragDiagnostics.events.includes('sortstop')) throw new Error('Live sidebar sortable did not finish the drag: ' + JSON.stringify(liveDragDiagnostics));
@@ -120,7 +120,7 @@ const path = require('path');
     assert.equal(liveSaveJson.success, true, 'live sidebar Save persists the menu');
     await page.waitForFunction(() => document.querySelector('#uaam-live-bar button.button-primary')?.textContent.trim() === 'Menu saved');
     await page.reload({ waitUntil: 'networkidle' });
-    const restoredLiveGroup = page.locator('#adminmenu .uaam-custom-group').filter({ hasText: 'Live Test Group' });
+    const restoredLiveGroup = page.locator('#adminmenu .uaam-custom-group').filter({ hasText: 'My Plugins' });
     await restoredLiveGroup.waitFor();
     await restoredLiveGroup.locator(':scope > ul.wp-submenu > li#toplevel_page_uaam-screenshot-plugin').waitFor();
 
