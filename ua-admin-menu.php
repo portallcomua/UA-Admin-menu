@@ -830,10 +830,36 @@ function uaam_apply_user_layout() {
     (nodes||[]).forEach(function(node){if(node.type==='item')out[node.id]=true;allIds(node.children||[],out);});
     return out;
   }
-  function livePayload(){
-    var nodes=serializeList(liveMenu),seen={};allIds(nodes,seen);
-    collectHidden(cfg.layout||[],[]).forEach(function(node){if(!seen[node.id]){nodes.push(node);seen[node.id]=true;}});
+  function preserveHidden(nodes,previous){
+    var current={};
+    (nodes||[]).forEach(function(node){current[node.id]=node;});
+    (previous||[]).forEach(function(oldNode){
+      var active=current[oldNode.id];
+      if(oldNode.type==='item'&&oldNode.hidden){
+        if(!active){
+          var copy=JSON.parse(JSON.stringify(oldNode));
+          nodes.push(copy);
+          current[copy.id]=copy;
+        }
+        return;
+      }
+      if(oldNode.children&&oldNode.children.length){
+        if(active){
+          active.children=preserveHidden(active.children||[],oldNode.children);
+        }else{
+          // If a parent was deliberately removed, retain its hidden children
+          // at the nearest surviving level rather than silently losing them.
+          var orphaned=preserveHidden([],oldNode.children);
+          orphaned.forEach(function(child){
+            if(!current[child.id]){nodes.push(child);current[child.id]=child;}
+          });
+        }
+      }
+    });
     return nodes;
+  }
+  function livePayload(){
+    return preserveHidden(serializeList(liveMenu),cfg.layout||[]);
   }
   function snapshot(){return liveMenu?liveMenu.innerHTML:'';}
   function syncHistory(){
