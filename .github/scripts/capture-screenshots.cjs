@@ -48,8 +48,8 @@ const path = require('path');
     await page.locator('#uaam-live-redo').click();
     await liveTestGroup.waitFor();
 
-    const liveGroup = page.locator('#adminmenu .uaam-custom-group > a').first();
     const liveGroupItem = page.locator('#adminmenu .uaam-custom-group').filter({ hasText: 'Live Test Group' });
+    const liveGroup = liveGroupItem.locator(':scope > a');
     const liveGroupSubmenu = liveGroupItem.locator(':scope > ul.wp-submenu');
     const pluginHandle = page.locator('#adminmenu li#toplevel_page_uaam-screenshot-plugin > a .uaam-live-handle');
     await pluginHandle.waitFor();
