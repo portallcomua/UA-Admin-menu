@@ -218,6 +218,7 @@ function findNode(nodes, id) {
     await admin.page.waitForFunction(() => !!document.querySelector('#uaam-root > li[data-id="group-editor-workspace"] > ul > li[data-id="toplevel_page_qa-plugin-menu"]'));
     await admin.page.locator('#uaam-redo').click();
     await admin.page.waitForFunction(() => !!document.querySelector('#uaam-root li[data-id="menu-posts"] > ul > li[data-id="toplevel_page_qa-plugin-menu"]'));
+    if (await postsToggle.getAttribute('aria-expanded') === 'false') await postsToggle.click();
 
     const nestedPluginHandle = admin.page.locator('#uaam-root li[data-id="menu-posts"] > ul > li[data-id="' + qaPluginId + '"] > .uaam-row .uaam-drag');
     await nestedPluginHandle.dragTo(targetRow, { sourcePosition: { x: 8, y: 8 }, targetPosition: { x: 30, y: 3 } });
