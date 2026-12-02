@@ -51,9 +51,9 @@ const path = require('path');
     const liveGroup = page.locator('#adminmenu .uaam-custom-group > a').first();
     const liveGroupItem = page.locator('#adminmenu .uaam-custom-group').filter({ hasText: 'Live Test Group' });
     const liveGroupSubmenu = liveGroupItem.locator(':scope > ul.wp-submenu');
-    const postsHandle = page.locator('#adminmenu li#menu-posts > a .uaam-live-handle');
-    await postsHandle.waitFor();
-    const liveSourceBox = await postsHandle.boundingBox();
+    const pluginHandle = page.locator('#adminmenu li#toplevel_page_uaam-custom-test-docs > a .uaam-live-handle');
+    await pluginHandle.waitFor();
+    const liveSourceBox = await pluginHandle.boundingBox();
     const liveTargetBox = await liveGroupSubmenu.boundingBox();
     if (!liveSourceBox || !liveTargetBox) throw new Error('Live sidebar drag source/target is not visible');
     await page.evaluate(() => {
@@ -67,7 +67,7 @@ const path = require('path');
     await page.mouse.up();
     await page.waitForFunction(() => {
       const group = Array.from(document.querySelectorAll('#adminmenu .uaam-custom-group')).find(node => node.textContent.includes('Live Test Group'));
-      return !!(group && group.querySelector(':scope > ul.wp-submenu > li#menu-posts'));
+      return !!(group && group.querySelector(':scope > ul.wp-submenu > li#toplevel_page_uaam-custom-test-docs'));
     });
     const liveDragEvents = await page.evaluate(() => window.__uaamLiveSortEvents || []);
     if (!liveDragEvents.includes('sortstop')) throw new Error('Live sidebar sortable did not finish the drag: ' + JSON.stringify(liveDragEvents));
@@ -88,7 +88,7 @@ const path = require('path');
     await page.reload({ waitUntil: 'networkidle' });
     const restoredLiveGroup = page.locator('#adminmenu .uaam-custom-group').filter({ hasText: 'Live Test Group' });
     await restoredLiveGroup.waitFor();
-    await restoredLiveGroup.locator(':scope > ul.wp-submenu > li#menu-posts').waitFor();
+    await restoredLiveGroup.locator(':scope > ul.wp-submenu > li#toplevel_page_uaam-custom-test-docs').waitFor();
 
     await page.goto(settings, { waitUntil: 'networkidle' });
     await page.locator('.uaam-live-setting form button').click();
