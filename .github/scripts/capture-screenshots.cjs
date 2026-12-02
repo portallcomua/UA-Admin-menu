@@ -43,14 +43,21 @@ const path = require('path');
     await quickLinks.waitFor();
 
     await page.goto(settings, { waitUntil: 'networkidle' });
+    const liveToggleResponse = page.waitForResponse(response => {
+      const requestUrl = new URL(response.url());
+      return response.request().method() === 'POST' && requestUrl.pathname.endsWith('/wp-admin/admin-post.php');
+    });
     await page.locator('.uaam-live-setting form button').click();
-    await page.waitForLoadState('networkidle');
+    const toggleResponse = await liveToggleResponse;
+    console.log('UAAM live toggle response:', toggleResponse.status(), toggleResponse.url());
+    await page.waitForURL(url => url.pathname.endsWith('/wp-admin/options-general.php') && url.searchParams.get('page') === 'ua-admin-menu');
     await page.goto('http://127.0.0.1:8080/wp-admin/index.php', { waitUntil: 'networkidle' });
     const liveState = await page.evaluate(() => ({
       config: window.UAAM_REORDER ? { dragMode: window.UAAM_REORDER.dragMode, layoutCount: (window.UAAM_REORDER.layout || []).length } : null,
       sortable: !!(window.jQuery && window.jQuery.fn.sortable),
       menu: !!document.getElementById('adminmenu'),
-      bar: !!document.getElementById('uaam-live-bar')
+      bar: !!document.getElementById('uaam-live-bar'),
+      errors: Array.from(document.querySelectorAll('script')).filter(script => script.src.includes('ua-admin-menu')).map(script => script.src)
     }));
     console.log('UAAM live sidebar state:', JSON.stringify(liveState));
     await page.locator('#uaam-live-bar').waitFor({ timeout: 10000 });
