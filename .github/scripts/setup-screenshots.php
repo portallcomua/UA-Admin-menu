@@ -15,6 +15,12 @@ $layout = array(
         'children' => array(),
     ),
     array(
+        'id' => 'toplevel_page_uaam-screenshot-plugin',
+        'type' => 'item',
+        'label' => 'Screenshot Plugin',
+        'children' => array(),
+    ),
+    array(
         'id' => 'group-content',
         'type' => 'group',
         'label' => 'Content',
