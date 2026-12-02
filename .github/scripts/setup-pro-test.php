@@ -28,6 +28,17 @@ if (!$second_admin) {
     $second_admin = get_user_by('id', $second_admin_id);
 }
 
+update_user_meta((int) $editor->ID, 'uaam_menu_layout', array(
+    array(
+        'id' => 'group-editor-personal',
+        'type' => 'group',
+        'label' => 'Editor Personal Layout',
+        'children' => array(
+            array('id' => 'menu-dashboard', 'type' => 'item', 'label' => 'Dashboard', 'children' => array()),
+        ),
+    ),
+));
+
 $role_layout = array(
     array(
         'id' => 'group-editor-workspace',
