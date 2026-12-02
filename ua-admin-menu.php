@@ -721,7 +721,7 @@ function uaam_apply_user_layout() {
         var div=document.createElement('div');div.className='wp-menu-image dashicons-before dashicons-category';
         var span=document.createElement('div');span.className='wp-menu-name';span.textContent=node.label||'';
         a.appendChild(div);a.appendChild(span);li.appendChild(a);
-        var ul=document.createElement('ul');ul.className='wp-submenu wp-submenu-wrap';
+        var ul=document.createElement('ul');ul.className='wp-submenu wp-submenu-wrap'+((!node.children||!node.children.length)?' uaam-drop-target':'');
         var title=document.createElement('li');title.className='wp-submenu-head';title.textContent=node.label||'';ul.appendChild(title);
         li.appendChild(ul);target.appendChild(li);render(node.children||[],ul);
       }else{
@@ -873,6 +873,9 @@ function uaam_apply_user_layout() {
         var anchor=parent&&parent.querySelector(':scope > a');if(anchor)anchor.classList.add('wp-has-submenu');
       }
     });
+    $('#adminmenu li.uaam-custom-group > ul.wp-submenu').each(function(){
+      if(!listItems($(this)).length)this.classList.add('uaam-drop-target');
+    });
   }
   function restoreSnapshot(html){
     restoring=true;destroySortables();liveMenu.innerHTML=html;
@@ -894,7 +897,7 @@ function uaam_apply_user_layout() {
     var icon=document.createElement('div');icon.className='wp-menu-image dashicons-before dashicons-category';
     var name=document.createElement('div');name.className='wp-menu-name';name.textContent=label.trim();
     a.appendChild(icon);a.appendChild(name);li.appendChild(a);
-    var ul=document.createElement('ul');ul.className='wp-submenu wp-submenu-wrap';
+    var ul=document.createElement('ul');ul.className='wp-submenu wp-submenu-wrap uaam-drop-target';
     var head=document.createElement('li');head.className='wp-submenu-head';head.textContent=label.trim();ul.appendChild(head);
     li.appendChild(ul);liveMenu.appendChild(li);
     addHandles();addLiveActions();initSortables();remember();
@@ -929,7 +932,7 @@ function uaam_apply_user_layout() {
       e.preventDefault();e.stopPropagation();var li=this.closest('li');li.setAttribute('data-uaam-hidden','1');li.classList.add('uaam-live-hidden');li.style.display='none';remember();
     });
     var style=document.createElement('style');style.id='uaam-live-style';
-    style.textContent='body.uaam-dragging #adminmenu ul.uaam-drop-target{display:block!important;min-height:36px!important;border:1px dashed #72aee6!important;background:#f0f6fc!important}#adminmenu .uaam-live-handle{float:right;display:inline-block;cursor:move;opacity:.8;margin:0 5px 0 8px}#adminmenu .wp-submenu .uaam-live-handle{margin-right:8px}#adminmenu .ui-sortable-helper{z-index:999999}#adminmenu .uaam-live-placeholder{height:32px!important;border:1px dashed #72aee6!important;background:#f0f6fc!important}#adminmenu li{position:relative}#adminmenu .uaam-live-actions{display:none;position:absolute;right:3px;top:3px;z-index:99999;gap:2px}#adminmenu li:hover>.uaam-live-actions{display:flex}#adminmenu .uaam-live-actions button{border:0;border-radius:3px;background:#1d2327;color:#fff;cursor:pointer;padding:1px 5px;font-size:13px;line-height:20px}#adminmenu .uaam-live-actions button:hover{background:#b32d2e}#adminmenu .uaam-live-hidden{display:none!important}#uaam-live-bar{position:fixed;z-index:999999;bottom:18px;right:22px;background:#1d2327;color:#fff;padding:10px 12px;border-radius:4px;display:flex;gap:7px;align-items:center;box-shadow:0 2px 12px #0004}#uaam-live-bar .button{margin:0}#uaam-live-bar button{min-width:32px}';
+    style.textContent='body.uaam-dragging #adminmenu ul.uaam-drop-target{display:block!important;min-height:36px!important;border:1px dashed #72aee6!important;background:#f0f6fc!important}#adminmenu li.uaam-custom-group>ul.uaam-drop-target{display:block!important;position:relative!important;left:auto!important;top:auto!important;width:auto!important;min-height:84px!important;border:1px dashed #72aee6!important;background:#f0f6fc!important;margin-left:0!important}#adminmenu .uaam-live-handle{float:right;display:inline-block;cursor:move;opacity:.8;margin:0 5px 0 8px}#adminmenu .wp-submenu .uaam-live-handle{margin-right:8px}#adminmenu .ui-sortable-helper{z-index:999999}#adminmenu .uaam-live-placeholder{height:32px!important;border:1px dashed #72aee6!important;background:#f0f6fc!important}#adminmenu li{position:relative}#adminmenu .uaam-live-actions{display:none;position:absolute;right:3px;top:3px;z-index:99999;gap:2px}#adminmenu li:hover>.uaam-live-actions{display:flex}#adminmenu .uaam-live-actions button{border:0;border-radius:3px;background:#1d2327;color:#fff;cursor:pointer;padding:1px 5px;font-size:13px;line-height:20px}#adminmenu .uaam-live-actions button:hover{background:#b32d2e}#adminmenu .uaam-live-hidden{display:none!important}#uaam-live-bar{position:fixed;z-index:999999;bottom:18px;right:22px;background:#1d2327;color:#fff;padding:10px 12px;border-radius:4px;display:flex;gap:7px;align-items:center;box-shadow:0 2px 12px #0004}#uaam-live-bar .button{margin:0}#uaam-live-bar button{min-width:32px}';
     document.head.appendChild(style);
     liveHistory=[snapshot()];liveFuture=[];syncHistory();
   }
