@@ -391,11 +391,8 @@ function uaam_save_layout() {
     if (!is_string($raw_input)) {
         wp_send_json_error(array('message' => 'invalid_layout'), 400);
     }
-    $percent_token = 'UAAM_PERCENT_TOKEN_7F1A9C3D';
-    $raw = sanitize_textarea_field(str_replace('%', $percent_token, $raw_input));
-    $raw = str_replace($percent_token, '%', $raw);
-    if (strlen($raw) > 131072) wp_send_json_error(array('message' => 'layout_too_large'), 413);
-    $layout = json_decode($raw, true);
+    if (strlen($raw_input) > 131072) wp_send_json_error(array('message' => 'layout_too_large'), 413);
+    $layout = json_decode($raw_input, true);
     if (!is_array($layout)) wp_send_json_error(array('message' => 'invalid_layout'), 400);
     if (function_exists('uaam_pro_can_edit_layout') && !uaam_pro_can_edit_layout()) {
         wp_send_json_error(array('message' => uaam_text('Структуру меню заблоковано іншим адміністратором.', 'The menu structure is locked by another administrator.')), 403);
