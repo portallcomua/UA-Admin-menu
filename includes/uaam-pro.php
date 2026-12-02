@@ -22,12 +22,13 @@ function uaam_pro_is_active() {
 }
 
 function uaam_pro_can_edit_layout() {
-    if (!uaam_pro_is_active()) return true;
     $lock = get_option('uaam_pro_menu_lock', array());
     if (empty($lock['locked'])) return true;
-    $owner_id = (int) ($lock['owner'] ?? 0);
+    $owner_id = absint($lock['owner'] ?? 0);
     if ($owner_id < 1 || !get_user_by('id', $owner_id)) return true;
-    return $owner_id === get_current_user_id();
+    // Once locked, no other administrator may edit even if their local
+    // license check fails; the owner must still have an active PRO license.
+    return $owner_id === get_current_user_id() && uaam_pro_is_active();
 }
 
 function uaam_pro_require_unlocked_layout() {
@@ -543,15 +544,21 @@ add_action('admin_footer', function() {
 }, 100);
 
 function uaam_pro_toggle_lock() {
-    uaam_pro_post_guard('uaam_pro_toggle_lock');
+    if (!current_user_can('manage_options')) wp_die('Forbidden', '', array('response' => 403));
+    check_admin_referer('uaam_pro_toggle_lock');
     $lock = get_option('uaam_pro_menu_lock', array());
     if (!empty($lock['locked'])) {
-        $owner_id = (int) ($lock['owner'] ?? 0);
+        $owner_id = absint($lock['owner'] ?? 0);
         if ($owner_id !== get_current_user_id() && get_user_by('id', $owner_id)) {
             wp_die(esc_html(uaam_text('Меню заблоковано іншим адміністратором. Лише власник блокування може його зняти.', 'The menu is locked by another administrator. Only the lock owner can release it.')), '', array('response' => 403));
         }
+        // The owner can always release their lock, even if the license expired.
+        // A lock owned by a deleted account is recoverable by another admin.
         update_option('uaam_pro_menu_lock', array('locked' => 0, 'owner' => 0), false);
     } else {
+        if (!uaam_pro_is_active()) {
+            wp_die(esc_html(uaam_text('Для блокування потрібна активна ліцензія PRO.', 'An active PRO license is required to lock the menu.')), '', array('response' => 403));
+        }
         update_option('uaam_pro_menu_lock', array('locked' => 1, 'owner' => get_current_user_id(), 'time' => time()), false);
     }
     uaam_pro_redirect();
