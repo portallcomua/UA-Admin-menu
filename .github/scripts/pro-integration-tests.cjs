@@ -227,6 +227,19 @@ function findNode(nodes, id) {
     await admin.page.locator('#uaam-undo').click();
     await admin.page.waitForFunction(id => !!document.querySelector('#uaam-root li[data-id="menu-posts"] > ul > li[data-id="' + id + '"]'), qaPluginId);
 
+    // Move an existing Posts submenu item into the newly nested plugin menu,
+    // then hide it. The real sidebar must not leave a stale copy in the parent.
+    const qaPluginToggle = admin.page.locator('#uaam-root li[data-id="' + qaPluginId + '"] > .uaam-row .uaam-toggle');
+    if (await qaPluginToggle.count() && await qaPluginToggle.getAttribute('aria-expanded') === 'false') await qaPluginToggle.click();
+    const qaPluginNestedList = admin.page.locator('#uaam-root li[data-id="' + qaPluginId + '"] > ul.uaam-sort-list');
+    await qaPluginNestedList.waitFor({ state: 'visible' });
+    const postNewItem = admin.page.locator('#uaam-root li[data-id="menu-posts"] > ul.uaam-sort-list > li[data-id="post-new.php"]');
+    await postNewItem.dragTo(qaPluginNestedList, { sourcePosition: { x: 8, y: 8 }, targetPosition: { x: 40, y: 12 } });
+    const nestedPostNew = admin.page.locator('#uaam-root li[data-id="' + qaPluginId + '"] > ul > li[data-id="post-new.php"]');
+    await nestedPostNew.waitFor();
+    await nestedPostNew.locator('.uaam-delete').click();
+    assert.equal(await nestedPostNew.getAttribute('data-hidden'), '1', 'Delete marks a nested submenu item hidden');
+
     const saveResponsePromise = admin.page.waitForResponse(response =>
       response.url().includes('admin-ajax.php') &&
       (response.request().postData() || '').includes('uaam_save_layout')
@@ -245,6 +258,7 @@ function findNode(nodes, id) {
     assert.ok(postsNode && (postsNode.children || []).some(node => node.id === qaPluginId), 'a menu item without its own submenu can be nested under another item');
     const qaPluginNode = findNode(current.role_layouts.editor, qaPluginId);
     assert.ok(qaPluginNode && (qaPluginNode.children || []).some(node => node.id === 'menu-comments'), 'an item that originally had no submenu can become a submenu parent');
+    assert.ok(qaPluginNode && (qaPluginNode.children || []).some(node => node.id === 'post-new.php' && Number(node.hidden) === 1), 'hidden submenu items remain in their saved nested location');
 
     editor = await login(browser, 'editoruser', 'uaam-test-password');
     await editor.page.goto(BASE + '/wp-admin/index.php', { waitUntil: 'networkidle' });
@@ -252,6 +266,7 @@ function findNode(nodes, id) {
     const liveNestedPlugin = editor.page.locator('#adminmenu li#menu-posts .wp-submenu a[href*="qa-plugin-menu"]');
     await liveNestedPlugin.waitFor();
     assert.equal(await liveNestedPlugin.count(), 1, 'saved role layout and nested plugin menu appear in the real WordPress sidebar');
+    assert.equal(await editor.page.locator('#adminmenu a[href="post-new.php"]').count(), 0, 'a hidden nested submenu item is removed from the real sidebar, not left in its original parent');
     await editor.context.close();
     editor = null;
 
