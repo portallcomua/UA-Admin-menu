@@ -398,7 +398,7 @@ function uaam_save_layout() {
     $layout = json_decode($raw, true);
     if (!is_array($layout)) wp_send_json_error(array('message' => 'invalid_layout'), 400);
     if (function_exists('uaam_pro_can_edit_layout') && !uaam_pro_can_edit_layout()) {
-        wp_send_json_error(array('message' => uaam_text('Структуру меню заблоковано іншим адміністратором.', 'The menu structure is locked by another administrator.')), '', array('response' => 403));
+        wp_send_json_error(array('message' => uaam_text('Структуру меню заблоковано іншим адміністратором.', 'The menu structure is locked by another administrator.')), 403);
     }
     $clean = uaam_sanitize_layout($layout, 0);
     $role = isset($_POST['role']) ? sanitize_key(wp_unslash($_POST['role'])) : '';
