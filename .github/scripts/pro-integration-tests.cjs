@@ -131,9 +131,10 @@ function findNode(nodes, id) {
     const savedGroupId = await savedGroupItem.getAttribute('data-id');
     const firstRootId = await admin.page.locator('#uaam-root > li').first().getAttribute('data-id');
     assert.notEqual(firstRootId, savedGroupId, 'new group starts below the existing group');
-    await savedGroupItem.locator('.uaam-row .uaam-drag').dragTo(admin.page.locator('#uaam-root'), {
-      sourcePosition: { x: 8, y: 8 },
-      targetPosition: { x: 40, y: 5 }
+    const firstRootRow = admin.page.locator('#uaam-root > li').first().locator('> .uaam-row');
+    await savedGroupItem.locator('> .uaam-row').dragTo(firstRootRow, {
+      sourcePosition: { x: 24, y: 18 },
+      targetPosition: { x: 24, y: 2 }
     });
     await admin.page.waitForFunction(id => document.querySelector('#uaam-root')?.firstElementChild?.getAttribute('data-id') === id, savedGroupId);
 
