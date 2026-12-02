@@ -81,6 +81,8 @@ jobs:
           mkdir -p "$WP_PATH/wp-content/plugins"
           cp -a build/wp/ua-admin-menu "$WP_PATH/wp-content/plugins/"
           wp plugin activate ua-admin-menu --path="$WP_PATH"
+          mkdir -p "$WP_PATH/wp-content/mu-plugins"
+          cp .github/scripts/screenshot-menu-mu-plugin.php "$WP_PATH/wp-content/mu-plugins/uaam-screenshot-menu.php"
           wp eval-file .github/scripts/setup-screenshots.php --path="$WP_PATH"
           echo "WP_PATH=$WP_PATH" >> "$GITHUB_ENV"
 
