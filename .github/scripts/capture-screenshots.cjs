@@ -216,8 +216,13 @@ const path = require('path');
     assert.equal(preservedHiddenSubmenu, true, 'live Save preserves a hidden submenu item under its original parent');
 
     await page.goto(settings, { waitUntil: 'networkidle' });
+    const liveDisableResponse = page.waitForResponse(response => {
+      const requestUrl = new URL(response.url());
+      return response.request().method() === 'POST' && requestUrl.pathname.endsWith('/wp-admin/admin-post.php');
+    });
     await page.locator('.uaam-live-setting form button').click();
-    await page.waitForLoadState('networkidle');
+    await liveDisableResponse;
+    await page.waitForURL(url => url.pathname.endsWith('/wp-admin/options-general.php') && url.searchParams.get('page') === 'ua-admin-menu');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(settings, { waitUntil: 'networkidle' });
     await page.locator('#uaam-root').waitFor();
