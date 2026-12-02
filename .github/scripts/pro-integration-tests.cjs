@@ -224,6 +224,8 @@ function findNode(nodes, id) {
     assert.equal(current.role_layouts.editor[0].id, savedGroupId, 'group order is saved and restored');
     const postsNode = findNode(current.role_layouts.editor, 'menu-posts');
     assert.ok(postsNode && (postsNode.children || []).some(node => node.id === qaPluginId), 'a menu item without its own submenu can be nested under another item');
+    const qaPluginNode = findNode(current.role_layouts.editor, qaPluginId);
+    assert.ok(qaPluginNode && (qaPluginNode.children || []).some(node => node.id === 'menu-comments'), 'an item that originally had no submenu can become a submenu parent');
 
     editor = await login(browser, 'editoruser', 'uaam-test-password');
     await editor.page.goto(BASE + '/wp-admin/index.php', { waitUntil: 'networkidle' });
