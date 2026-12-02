@@ -68,11 +68,15 @@ const path = require('path');
     const pointerDiagnostics = await page.evaluate(({ sx, sy }) => {
       const hit = document.elementFromPoint(sx, sy);
       const root = document.querySelector('#adminmenu');
+      const pluginItem = document.querySelector('#toplevel_page_uaam-screenshot-plugin');
+      const pluginAnchor = pluginItem && pluginItem.querySelector(':scope > a');
+      const pluginHandle = pluginAnchor && pluginAnchor.querySelector('.uaam-live-handle');
       const target = Array.from(document.querySelectorAll('#adminmenu .uaam-custom-group')).find(node => node.textContent.includes('My Plugins'))?.querySelector(':scope > ul.wp-submenu');
       const rootSortable = !!(window.jQuery && window.jQuery(root).data('ui-sortable'));
+      const rect = element => element ? element.getBoundingClientRect().toJSON() : null;
       return {
         viewport: { width: window.innerWidth, height: window.innerHeight },
-        source: { x: sx, y: sy, hit: hit ? hit.outerHTML.slice(0, 220) : null },
+        source: { x: sx, y: sy, hit: hit ? hit.outerHTML.slice(0, 220) : null, item: rect(pluginItem), anchor: rect(pluginAnchor), handle: rect(pluginHandle), parent: pluginItem && pluginItem.parentElement ? pluginItem.parentElement.id + ':' + pluginItem.parentElement.className : '' },
         rootSortable: rootSortable,
         rootDisabled: rootSortable ? !!window.jQuery(root).sortable('option', 'disabled') : null,
         targetSortable: !!(window.jQuery && target && window.jQuery(target).data('ui-sortable'))
