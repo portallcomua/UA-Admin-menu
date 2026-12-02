@@ -66,8 +66,8 @@ function findNode(nodes, id) {
     await admin.page.locator('#uaam-edit-role').waitFor();
     assert.equal(await admin.page.locator('#uaam-edit-role').inputValue(), 'editor', 'role editor selector loads the selected role');
 
-    current = await state(admin.page);
-    const paybox = current.paybox_service;
+    const initialPayboxState = await state(admin.page);
+    const paybox = initialPayboxState.paybox_service;
     assert.equal(paybox.name, 'UA Admin Menu PRO', 'central payment service uses the exact PRO product name');
     assert.equal(paybox.price, '$9.99', 'central payment service defaults to the approved lifetime price');
     assert.equal(paybox.payment_mode, 'both', 'Freemius and Privat Konvert are enabled as payment methods');
