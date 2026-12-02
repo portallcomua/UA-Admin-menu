@@ -210,6 +210,16 @@ function findNode(nodes, id) {
     await admin.page.locator('#uaam-redo').click();
     await admin.page.waitForFunction(() => !!document.querySelector('#uaam-root li[data-id="menu-posts"] > ul > li[data-id="toplevel_page_qa-plugin-menu"]'));
 
+    const nestedPluginHandle = admin.page.locator('#uaam-root li[data-id="menu-posts"] > ul > li[data-id="' + qaPluginId + '"] > .uaam-row .uaam-drag');
+    await nestedPluginHandle.dragTo(targetRow, { sourcePosition: { x: 8, y: 8 }, targetPosition: { x: 30, y: 3 } });
+    await admin.page.waitForFunction(id => !!document.querySelector('#uaam-root > li[data-id="' + id + '"]'), qaPluginId);
+    await admin.page.locator('#uaam-undo').click();
+    await admin.page.waitForFunction(id => !!document.querySelector('#uaam-root li[data-id="menu-posts"] > ul > li[data-id="' + id + '"]'), qaPluginId);
+    await admin.page.locator('#uaam-redo').click();
+    await admin.page.waitForFunction(id => !!document.querySelector('#uaam-root > li[data-id="' + id + '"]'), qaPluginId);
+    await admin.page.locator('#uaam-undo').click();
+    await admin.page.waitForFunction(id => !!document.querySelector('#uaam-root li[data-id="menu-posts"] > ul > li[data-id="' + id + '"]'), qaPluginId);
+
     const saveResponsePromise = admin.page.waitForResponse(response =>
       response.url().includes('admin-ajax.php') &&
       (response.request().postData() || '').includes('uaam_save_layout')
