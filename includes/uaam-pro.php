@@ -535,7 +535,7 @@ add_action('admin_footer', function() {
     $targets = array();
     foreach ($links as $key => $link) if (!empty($link['new_tab'])) $targets[] = 'uaam-custom-' . sanitize_key($key);
     if (!$targets) return;
-    echo '<script>(function(){var ids=' . wp_json_encode($targets) . ';ids.forEach(function(id){var a=document.querySelector("#adminmenu a[href*=\\"" + id + "\\"]");if(a)a.target="_blank";});})();</script>';
+    echo '<script>(function(){var ids=' . wp_json_encode($targets) . ';ids.forEach(function(id){var a=document.querySelector("#adminmenu a[href*=\\"" + id + "\\"]");if(a){a.target="_blank";a.rel="noopener noreferrer";}});})();</script>';
 }, 100);
 
 function uaam_pro_toggle_lock() {
