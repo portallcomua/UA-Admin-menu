@@ -279,7 +279,7 @@ function uaam_render_pro_box() {
 function uaam_register_paybox_service() {
     $register = '\\UAPM\\PayBox\\upb_register_service';
     if (function_exists($register)) {
-        $service_id = (int) call_user_func($register, 'ua-admin-menu', 'UA Admin Menu', array(
+        $service_id = (int) call_user_func($register, 'ua-admin-menu', 'UA Admin Menu PRO', array(
             'service_type' => 'license',
             'description' => 'UA Admin Menu PRO — lifetime license for one website plus localhost.',
             'price' => '$9.99',
@@ -293,6 +293,10 @@ function uaam_register_paybox_service() {
             $service = \UAPM\PayBox\UPB_Services::get($service_id);
             if (is_array($service)) {
                 $changed = false;
+                if (($service['name'] ?? '') !== 'UA Admin Menu PRO') {
+                    $service['name'] = 'UA Admin Menu PRO';
+                    $changed = true;
+                }
                 if (empty($service['freemius_price_cache']) && ($service['price'] ?? '') !== '$9.99') {
                     $service['price'] = '$9.99';
                     $changed = true;
@@ -329,7 +333,7 @@ function uaam_register_paybox_service() {
         return;
     }
     if (function_exists('upb_register_service')) {
-        upb_register_service('ua-admin-menu', 'UA Admin Menu', array(
+        upb_register_service('ua-admin-menu', 'UA Admin Menu PRO', array(
             'service_type' => 'license',
             'description' => 'PRO license for UA Admin Menu WordPress plugin.',
             'enabled' => 0
@@ -347,7 +351,7 @@ function uaam_register_paybox_project() {
     $project = UAPM_Projects::get_by_slug('ua-admin-menu');
     if (!$project) {
         $project_id = UAPM_Projects::create(array(
-            'name' => 'UA Admin Menu',
+            'name' => 'UA Admin Menu PRO',
             'slug' => 'ua-admin-menu',
             'project_key' => 'ua-admin-menu',
             'description' => 'WordPress admin menu organizer.',
