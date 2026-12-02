@@ -13,42 +13,12 @@ function uaam_pro_service_id() {
 function uaam_pro_is_active() {
     $id = uaam_pro_service_id();
     $fn = '\\UAPM\\PayBox\\wcc_check_user_premium';
-    if ($id > 0 && function_exists($fn) && (bool) call_user_func($fn, get_current_user_id(), $id)) return true;
+    if ($id < 1 || !function_exists($fn)) return false;
 
-    // A paid production domain also authorizes its local development copy,
-    // provided the same purchaser account is used and the copied Pay Box
-    // payment record is still paid and active.
-    $host = strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST));
-    $is_local = in_array($host, array('localhost', '127.0.0.1', '::1'), true)
-        || (bool) preg_match('/\\.(local|test)$/', $host);
-    if (!$is_local || !$id) return false;
-    $class = '\\UAPM\\PayBox\\UPB_Freemius';
-    if (class_exists($class) && call_user_func(array($class, 'get_domain_license'), $id, 'uaserver.pp.ua')) return true;
-
-    $user = wp_get_current_user();
-    if (!$user || !is_email($user->user_email)) return false;
-    $map = get_option('uapm_paybox_project_map', array());
-    $project_id = 0;
-    foreach ((array) $map as $pid => $service_id) {
-        if ((int) $service_id === $id) { $project_id = (int) $pid; break; }
-    }
-    if (!$project_id) return false;
-
-    global $wpdb;
-    $payments = $wpdb->prefix . 'uapm_payments';
-    $exists = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($payments)));
-    if ($exists !== $payments) return false;
-    $targets = $wpdb->get_col($wpdb->prepare(
-        "SELECT activation_target FROM {$payments} WHERE project_id=%d AND LOWER(customer_email)=LOWER(%s) AND activation_type='domain' AND payment_status='paid' AND activation_status='active'",
-        $project_id,
-        $user->user_email
-    ));
-    $class = '\\UAPM\\PayBox\\UPB_Freemius';
-    if (!$targets || !class_exists($class)) return false;
-    foreach ($targets as $target) {
-        if (call_user_func(array($class, 'get_domain_license'), $id, $target)) return true;
-    }
-    return false;
+    // UA Pay Box is the single source of truth. Its domain-bound license
+    // authorizes every administrator on the purchased production domain;
+    // its local-copy rule requires the same purchaser account/email.
+    return (bool) call_user_func($fn, get_current_user_id(), $id);
 }
 
 function uaam_pro_can_edit_layout() {
