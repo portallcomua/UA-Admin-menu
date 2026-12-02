@@ -59,7 +59,8 @@ const path = require('path');
     const liveGroupSubmenu = liveGroupItem.locator(':scope > ul.wp-submenu');
     const pluginHandle = page.locator('#adminmenu li#toplevel_page_uaam-screenshot-plugin > a .uaam-live-handle');
     await pluginHandle.waitFor();
-    await page.locator('#adminmenuwrap').evaluate(element => { element.scrollTop = element.scrollHeight; });
+    await page.setViewportSize({ width: 1440, height: 1600 });
+    await page.locator('#adminmenuwrap').evaluate(element => { element.scrollTop = 0; });
     await page.waitForTimeout(150);
     const liveSourceBox = await pluginHandle.boundingBox();
     const liveTargetBox = await liveGroupSubmenu.boundingBox();
@@ -104,6 +105,7 @@ const path = require('path');
     });
     if (!liveDragDiagnostics.events.includes('sortstop')) throw new Error('Live sidebar sortable did not finish the drag: ' + JSON.stringify(liveDragDiagnostics));
     if (await liveGroup.count()) await liveGroup.click();
+    await page.setViewportSize({ width: 1440, height: 1000 });
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(out, 'screenshot-5.png'), fullPage: true });
 
