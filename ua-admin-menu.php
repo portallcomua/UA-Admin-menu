@@ -667,15 +667,9 @@ function uaam_apply_user_layout() {
     $drag_mode = (bool) get_user_meta(get_current_user_id(), 'uaam_drag_mode', true);
     if (!$layout && !$drag_mode) return;
     $tree = uaam_get_menu_tree();
-    $valid = array();
-    $walk = function($nodes) use (&$walk, &$valid) {
-        foreach ($nodes as $n) {
-            if (($n['type'] ?? '') === 'item') $valid[$n['id']] = true;
-            if (!empty($n['children'])) $walk($n['children']);
-        }
-    };
-    $walk($tree);
-    $clean = uaam_filter_layout($layout, $valid);
+    // Merge newly registered top-level and submenu entries before applying
+    // the saved layout. This lets the renderer safely rebuild each submenu.
+    $clean = uaam_merge_layout_with_menu_tree($layout, $tree);
     $data = array(
         'layout' => $clean,
         'ajax' => admin_url('admin-ajax.php'),
@@ -742,7 +736,24 @@ function uaam_apply_user_layout() {
               sub.appendChild(head);item.appendChild(sub);item.classList.add('wp-has-submenu');
               var anchor=item.querySelector(':scope > a');if(anchor)anchor.classList.add('wp-has-submenu');
             }
+            // Rebuild the submenu from the saved tree instead of leaving
+            // stale DOM entries behind (notably entries marked hidden).
+            var submenuHead=sub.querySelector(':scope > li.wp-submenu-head');
+            Array.prototype.slice.call(sub.children).forEach(function(child){
+              if(child!==submenuHead)child.remove();
+            });
             render(node.children,sub);
+            if(!sub.querySelector(':scope > li:not(.wp-submenu-head)')){
+              sub.remove();
+              item.classList.remove('wp-has-submenu');
+              var emptyAnchor=item.querySelector(':scope > a');
+              if(emptyAnchor)emptyAnchor.classList.remove('wp-has-submenu');
+            }
+          }else if(sub){
+            sub.remove();
+            item.classList.remove('wp-has-submenu');
+            var emptyAnchor=item.querySelector(':scope > a');
+            if(emptyAnchor)emptyAnchor.classList.remove('wp-has-submenu');
           }
         }
       }
