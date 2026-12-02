@@ -48,6 +48,8 @@ const path = require('path');
 
     // Save a hidden submenu entry before enabling live mode. Live sidebar Save
     // must preserve this hidden entry in its original nested location.
+    const contentGroupToggle = page.locator('#uaam-root > li[data-id="group-content"] > .uaam-row .uaam-toggle');
+    if (await contentGroupToggle.count() && await contentGroupToggle.getAttribute('aria-expanded') === 'false') await contentGroupToggle.click();
     const postsToggle = page.locator('#uaam-root li[data-id="menu-posts"] > .uaam-row .uaam-toggle').first();
     if (await postsToggle.count() && await postsToggle.getAttribute('aria-expanded') === 'false') await postsToggle.click();
     const hiddenPostNew = page.locator('#uaam-root li[data-id="menu-posts"] > ul.uaam-sort-list > li[data-id="post-new.php"]');
