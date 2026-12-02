@@ -68,11 +68,12 @@ const path = require('path');
       const hit = document.elementFromPoint(sx, sy);
       const root = document.querySelector('#adminmenu');
       const target = Array.from(document.querySelectorAll('#adminmenu .uaam-custom-group')).find(node => node.textContent.includes('Live Test Group'))?.querySelector(':scope > ul.wp-submenu');
+      const rootSortable = !!(window.jQuery && window.jQuery(root).data('ui-sortable'));
       return {
         viewport: { width: window.innerWidth, height: window.innerHeight },
         source: { x: sx, y: sy, hit: hit ? hit.outerHTML.slice(0, 220) : null },
-        rootSortable: !!(window.jQuery && window.jQuery(root).data('ui-sortable')),
-        rootDisabled: !!(window.jQuery && window.jQuery(root).sortable('option', 'disabled')),
+        rootSortable: rootSortable,
+        rootDisabled: rootSortable ? !!window.jQuery(root).sortable('option', 'disabled') : null,
         targetSortable: !!(window.jQuery && target && window.jQuery(target).data('ui-sortable'))
       };
     }, { sx: liveSourceBox.x + liveSourceBox.width / 2, sy: liveSourceBox.y + liveSourceBox.height / 2 });
