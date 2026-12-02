@@ -145,6 +145,7 @@ function findNode(nodes, id) {
     assert.notEqual(firstRootId, savedGroupId, 'new group starts below the existing group');
     const sourceHandle = savedGroupItem.locator(':scope > .uaam-row');
     const targetRow = admin.page.locator('#uaam-root > li[data-id="toplevel_page_uaam-custom-test-docs"] > .uaam-row');
+    await admin.page.setViewportSize({ width: 1440, height: 1600 });
     await targetRow.scrollIntoViewIfNeeded();
     const sourceBox = await sourceHandle.boundingBox();
     const targetBox = await targetRow.boundingBox();
