@@ -26,9 +26,9 @@ function uaam_pro_can_edit_layout() {
     if (empty($lock['locked'])) return true;
     $owner_id = absint($lock['owner'] ?? 0);
     if ($owner_id < 1 || !get_user_by('id', $owner_id)) return true;
-    // Once locked, no other administrator may edit even if their local
-    // license check fails; the owner must still have an active PRO license.
-    return $owner_id === get_current_user_id() && uaam_pro_is_active();
+    // Once locked, only its owner may edit, regardless of other admins'
+    // license state. The owner can always recover or release their own lock.
+    return $owner_id === get_current_user_id();
 }
 
 function uaam_pro_require_unlocked_layout() {
