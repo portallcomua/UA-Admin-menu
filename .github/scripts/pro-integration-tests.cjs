@@ -221,7 +221,8 @@ function findNode(nodes, id) {
     await admin.page.waitForTimeout(1100);
     current = await state(admin.page);
     assert.ok(containsLabel(current.role_layouts.editor, 'QA Role Saved'), 'Save writes the role-specific layout');
-    assert.equal(current.role_layouts.editor[0].id, savedGroupId, 'group order is saved and restored');
+    const savedDocsIndex = current.role_layouts.editor.findIndex(node => node.id === 'toplevel_page_uaam-custom-test-docs');
+    assert.ok(savedDocsIndex > 0 && current.role_layouts.editor[savedDocsIndex - 1].id === savedGroupId, 'group order is saved and restored');
     const postsNode = findNode(current.role_layouts.editor, 'menu-posts');
     assert.ok(postsNode && (postsNode.children || []).some(node => node.id === qaPluginId), 'a menu item without its own submenu can be nested under another item');
     const qaPluginNode = findNode(current.role_layouts.editor, qaPluginId);
