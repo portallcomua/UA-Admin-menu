@@ -2,7 +2,7 @@
 /**
  * Plugin Name: UA Admin Menu
  * Description: Просте перетягування пунктів адміністративного меню WordPress та створення власних груп.
- * Version: 1.1.3
+ * Version: 1.2.0
  * Author: UAServer
  * Author URI: https://uaserver.pp.ua/
  * License: GPL-2.0-or-later
@@ -13,7 +13,7 @@
  */
 if (!defined('ABSPATH')) exit;
 
-define('UAAM_VERSION', '1.1.3');
+define('UAAM_VERSION', '1.2.0');
 define('UAAM_FILE', __FILE__);
 define('UAAM_DIR', plugin_dir_path(__FILE__));
 define('UAAM_SLUG', 'ua-admin-menu');
