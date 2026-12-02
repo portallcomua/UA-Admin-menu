@@ -351,7 +351,7 @@ function findNode(nodes, id) {
     console.log('UAAM lock ownership diagnostics:', JSON.stringify({
       lock: secondAdminLockState.lock,
       current_user_id: secondAdminLockState.current_user_id,
-      admin_user_id: current.lock.owner
+      admin_user_id: current.current_user_id
     }));
     const blockedStatus = await secondAdmin.page.evaluate(async () => {
       const body = new URLSearchParams();
