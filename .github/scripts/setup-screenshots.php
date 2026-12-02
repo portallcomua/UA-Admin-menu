@@ -15,12 +15,6 @@ $layout = array(
         'children' => array(),
     ),
     array(
-        'id' => 'toplevel_page_uaam-screenshot-plugin',
-        'type' => 'item',
-        'label' => 'Sample Plugin',
-        'children' => array(),
-    ),
-    array(
         'id' => 'group-content',
         'type' => 'group',
         'label' => 'Content',
@@ -37,6 +31,7 @@ $layout = array(
             array('id' => 'menu-media', 'type' => 'item', 'label' => 'Media', 'children' => array()),
             array('id' => 'menu-pages', 'type' => 'item', 'label' => 'Pages', 'children' => array()),
             array('id' => 'menu-comments', 'type' => 'item', 'label' => 'Comments', 'children' => array()),
+            array('id' => 'toplevel_page_uaam-screenshot-plugin', 'type' => 'item', 'label' => 'Sample Plugin', 'children' => array()),
         ),
     ),
     array(
