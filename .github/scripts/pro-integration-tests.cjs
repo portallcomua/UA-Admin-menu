@@ -187,12 +187,14 @@ function findNode(nodes, id) {
     const qaPluginId = 'toplevel_page_qa-plugin-menu';
     const qaPluginItem = admin.page.locator('#uaam-root > li[data-id="' + qaPluginId + '"]');
     const qaPluginSubmenu = qaPluginItem.locator(':scope > ul.uaam-sort-list');
-    const commentsHandle = admin.page.locator('#uaam-root > li[data-id="menu-comments"] > .uaam-row .uaam-drag');
+    const workspaceToggleForComments = admin.page.locator('#uaam-root > li[data-id="group-editor-workspace"] > .uaam-row .uaam-toggle');
+    if (await workspaceToggleForComments.getAttribute('aria-expanded') === 'false') await workspaceToggleForComments.click();
+    const commentsHandle = admin.page.locator('#uaam-root li[data-id="menu-comments"] > .uaam-row .uaam-drag');
     await qaPluginSubmenu.waitFor({ state: 'visible' });
     await commentsHandle.dragTo(qaPluginSubmenu, { sourcePosition: { x: 8, y: 8 }, targetPosition: { x: 40, y: 12 } });
     await admin.page.waitForFunction(id => !!document.querySelector('#uaam-root > li[data-id="' + id + '"] > ul > li[data-id="menu-comments"]'), qaPluginId);
     await admin.page.locator('#uaam-undo').click();
-    await admin.page.waitForFunction(() => !!document.querySelector('#uaam-root > li[data-id="menu-comments"]'));
+    await admin.page.waitForFunction(() => !!document.querySelector('#uaam-root li[data-id="menu-comments"]'));
     await admin.page.locator('#uaam-redo').click();
     await admin.page.waitForFunction(id => !!document.querySelector('#uaam-root > li[data-id="' + id + '"] > ul > li[data-id="menu-comments"]'), qaPluginId);
 
