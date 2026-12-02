@@ -131,10 +131,10 @@ function findNode(nodes, id) {
     const savedGroupId = await savedGroupItem.getAttribute('data-id');
     const firstRootId = await admin.page.locator('#uaam-root > li').first().getAttribute('data-id');
     assert.notEqual(firstRootId, savedGroupId, 'new group starts below the existing group');
-    const sourceRow = savedGroupItem.locator(':scope > .uaam-row');
-    const firstRootRow = admin.page.locator('#uaam-root > li').first().locator(':scope > .uaam-row');
-    const sourceBox = await sourceRow.boundingBox();
-    const targetBox = await firstRootRow.boundingBox();
+    const sourceHandle = savedGroupItem.locator(':scope > .uaam-row .uaam-drag');
+    const dashboardRow = admin.page.locator('#uaam-root > li[data-id="menu-dashboard"] > .uaam-row');
+    const sourceBox = await sourceHandle.boundingBox();
+    const targetBox = await dashboardRow.boundingBox();
     assert.ok(sourceBox && targetBox, 'source and target menu rows have visible bounds');
     await admin.page.evaluate(() => {
       window.__uaamSortEvents = [];
@@ -151,7 +151,7 @@ function findNode(nodes, id) {
       sortable: !!window.jQuery('#uaam-root').data('ui-sortable')
     }));
     console.log('UAAM group reorder diagnostics:', JSON.stringify(dragDiagnostics));
-    await admin.page.waitForFunction(id => document.querySelector('#uaam-root')?.firstElementChild?.getAttribute('data-id') === id, savedGroupId, { timeout: 10000 });
+    await admin.page.waitForFunction(id => document.querySelector('#uaam-root > li[data-id="menu-dashboard"]')?.previousElementSibling?.getAttribute('data-id') === id, savedGroupId, { timeout: 10000 });
 
     const dashboardItem = admin.page.locator('#uaam-root > li[data-id="menu-dashboard"]');
     await dashboardItem.locator('.uaam-delete').click();
