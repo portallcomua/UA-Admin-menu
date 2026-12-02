@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: UA Admin Menu
- * Description: Просте перетягування пунктів адміністративного меню WordPress та створення власних груп.
+ * Description: Organize the WordPress admin menu with drag-and-drop groups and nested submenus.
  * Version: 1.2.0
  * Author: UAServer
  * Author URI: https://uaserver.pp.ua/
