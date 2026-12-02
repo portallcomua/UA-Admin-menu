@@ -4,28 +4,35 @@
  * only in CI; it is never included in either distribution package.
  */
 namespace UAPM\PayBox {
-    $GLOBALS['uaam_test_service'] = array(
-        'id' => 44,
-        'name' => 'UA Admin Menu',
-        'price' => '',
-        'freemius_price_cache' => '',
-        'whitelist_domains' => "uaserver.pp.ua\\nkeep.example.com",
-        'description' => 'Old service description',
-        'payment_mode' => 'freemius',
-        'privat_konvert_term' => 365,
-        'privat_konvert_identity' => 'email',
-        'privat_konvert_comment' => 'email',
-        'privat_konvert_enabled' => 1,
-        'days' => 365,
-    );
-
     class UPB_Services {
+        private static function defaults() {
+            return array(
+                'id' => 44,
+                'name' => 'UA Admin Menu',
+                'price' => '',
+                'freemius_price_cache' => '',
+                'whitelist_domains' => "uaserver.pp.ua\\nkeep.example.com",
+                'description' => 'Old service description',
+                'payment_mode' => 'freemius',
+                'privat_konvert_term' => 365,
+                'privat_konvert_identity' => 'email',
+                'privat_konvert_comment' => 'email',
+                'privat_konvert_enabled' => 1,
+                'days' => 365,
+            );
+        }
         public static function get($id) {
-            return 44 === (int) $id ? $GLOBALS['uaam_test_service'] : null;
+            if (44 !== (int) $id) return null;
+            $service = get_option('uaam_test_paybox_service', false);
+            if (!is_array($service)) {
+                $service = self::defaults();
+                update_option('uaam_test_paybox_service', $service, false);
+            }
+            return $service;
         }
         public static function save($id, $service) {
             if (44 !== (int) $id) return false;
-            $GLOBALS['uaam_test_service'] = $service;
+            update_option('uaam_test_paybox_service', $service, false);
             return true;
         }
     }
