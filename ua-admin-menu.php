@@ -775,7 +775,15 @@ function uaam_apply_user_layout() {
     Array.prototype.slice.call(menu.querySelectorAll('li[id]')).forEach(function(li){
       if(li.id)menuItemsBySlug[li.id]=li;
     });
-    Array.prototype.slice.call(menu.querySelectorAll('a')).forEach(function(anchor){
+    // Submenu slugs can equal their parent's top-level URL (for example,
+    // Posts and its "All Posts" entry both use edit.php). Index submenu nodes
+    // first so a child slug never resolves to its ancestor.
+    Array.prototype.slice.call(menu.querySelectorAll('ul.wp-submenu a')).forEach(function(anchor){
+      var href=anchor.getAttribute('href')||'';
+      var item=anchor.closest('li');
+      if(href&&item)menuItemsBySlug[href]=item;
+    });
+    Array.prototype.slice.call(menu.querySelectorAll(':scope > li > a')).forEach(function(anchor){
       var href=anchor.getAttribute('href')||'';
       var item=anchor.closest('li');
       if(href&&item&&!menuItemsBySlug[href])menuItemsBySlug[href]=item;
