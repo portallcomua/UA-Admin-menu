@@ -700,19 +700,20 @@ function uaam_apply_user_layout() {
     wp_add_inline_script('uaam-reorder', 'window.UAAM_REORDER=' . wp_json_encode($data) . ';');
     $js = <<<'JS'
 (function($){
-  var cfg=window.UAAM_REORDER||{}, liveMenu=null, liveHistory=[], liveFuture=[], restoring=false, menuItemsBySlug={};
-  function findItem(id){
+  var cfg=window.UAAM_REORDER||{}, liveMenu=null, liveHistory=[], liveFuture=[], restoring=false, menuItemsBySlug={}, renderedItems=[];
+  function findItem(id,target){
     var root=document.getElementById('adminmenu');
     if(!root)return null;
     var direct=document.getElementById(id);
-    if(direct && root.contains(direct))return direct;
-    if(menuItemsBySlug[id])return menuItemsBySlug[id];
+    if(direct && root.contains(direct) && (!target||!direct.contains(target)) && renderedItems.indexOf(direct)===-1)return direct;
+    var cached=menuItemsBySlug[id];
+    if(cached && (!target||!cached.contains(target)) && renderedItems.indexOf(cached)===-1)return cached;
     var links=root.querySelectorAll('a');
-    // Match submenu slugs exactly. A substring match can confuse similar
-    // entries such as edit.php and edit.php?post_type=page.
+    // Match submenu slugs exactly and never return an ancestor of the target list.
     for(var i=0;i<links.length;i++){
       var href=links[i].getAttribute('href')||'';
-      if(href===id)return links[i].closest('li');
+      var candidate=links[i].closest('li');
+      if(href===id && candidate && (!target||!candidate.contains(target)) && renderedItems.indexOf(candidate)===-1)return candidate;
     }
     return null;
   }
@@ -729,8 +730,9 @@ function uaam_apply_user_layout() {
         var title=document.createElement('li');title.className='wp-submenu-head';title.textContent=node.label||'';ul.appendChild(title);
         li.appendChild(ul);target.appendChild(li);render(node.children||[],ul);
       }else{
-        var item=findItem(node.id);
-        if(item){
+        var item=findItem(node.id,target);
+        if(item && !item.contains(target) && renderedItems.indexOf(item)===-1){
+          renderedItems.push(item);
           target.appendChild(item);
           var sub=item.querySelector(':scope > ul.wp-submenu');
           if(node.children&&node.children.length){
@@ -771,7 +773,7 @@ function uaam_apply_user_layout() {
     var original=Array.prototype.slice.call(menu.children),used={};
     // Keep references to original menu entries before rebuilding nested lists.
     // A submenu can be detached before its children are rendered elsewhere.
-    menuItemsBySlug={};
+    menuItemsBySlug={};renderedItems=[];
     Array.prototype.slice.call(menu.querySelectorAll('li[id]')).forEach(function(li){
       if(li.id)menuItemsBySlug[li.id]=li;
     });
