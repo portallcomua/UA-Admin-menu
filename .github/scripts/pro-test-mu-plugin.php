@@ -110,7 +110,7 @@ namespace {
         }
         wp_send_json_success(array(
             'role_layouts' => get_option('uaam_pro_role_layouts', array()),
-            'paybox_service' => \\UAPM\\PayBox\\UPB_Services::get(44),
+            'paybox_service' => \UAPM\PayBox\UPB_Services::get(44),
             'editor_personal_layout' => get_user_meta((int) get_user_by('login', 'editoruser')->ID, 'uaam_menu_layout', true),
             'role_rules' => get_option('uaam_pro_role_rules', array()),
             'user_hidden' => get_option('uaam_pro_user_hidden', array()),
