@@ -59,9 +59,24 @@ const path = require('path');
     const liveGroupSubmenu = liveGroupItem.locator(':scope > ul.wp-submenu');
     const pluginHandle = page.locator('#adminmenu li#toplevel_page_uaam-screenshot-plugin > a .uaam-live-handle');
     await pluginHandle.waitFor();
+    await page.locator('#adminmenuwrap').evaluate(element => { element.scrollTop = element.scrollHeight; });
+    await page.waitForTimeout(150);
     const liveSourceBox = await pluginHandle.boundingBox();
     const liveTargetBox = await liveGroupSubmenu.boundingBox();
     if (!liveSourceBox || !liveTargetBox) throw new Error('Live sidebar drag source/target is not visible');
+    const pointerDiagnostics = await page.evaluate(({ sx, sy }) => {
+      const hit = document.elementFromPoint(sx, sy);
+      const root = document.querySelector('#adminmenu');
+      const target = Array.from(document.querySelectorAll('#adminmenu .uaam-custom-group')).find(node => node.textContent.includes('Live Test Group'))?.querySelector(':scope > ul.wp-submenu');
+      return {
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        source: { x: sx, y: sy, hit: hit ? hit.outerHTML.slice(0, 220) : null },
+        rootSortable: !!(window.jQuery && window.jQuery(root).data('ui-sortable')),
+        rootDisabled: !!(window.jQuery && window.jQuery(root).sortable('option', 'disabled')),
+        targetSortable: !!(window.jQuery && target && window.jQuery(target).data('ui-sortable'))
+      };
+    }, { sx: liveSourceBox.x + liveSourceBox.width / 2, sy: liveSourceBox.y + liveSourceBox.height / 2 });
+    console.log('UAAM live drag pointer diagnostics:', JSON.stringify(pointerDiagnostics));
     await page.evaluate(() => {
       window.__uaamLiveSortEvents = [];
       window.jQuery('#adminmenu, #adminmenu .wp-submenu').on('sortstart.uaamtest sortupdate.uaamtest sortstop.uaamtest sortreceive.uaamtest', event => window.__uaamLiveSortEvents.push(event.type));
