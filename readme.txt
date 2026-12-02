@@ -4,7 +4,7 @@ Tags: admin menu, menu editor, dashboard, drag and drop, menu organizer
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.3
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -77,6 +77,14 @@ No. The Free version works inside WordPress and does not require an external acc
 6. The editor displayed on a narrow mobile viewport.
 
 == Changelog ==
+
+= 1.2.0 =
+* Rebuilt live sidebar rendering to preserve nested menu structure and hidden submenu entries.
+* Improved role-specific menu layouts and PRO role editor.
+* Added validated PRO configuration import/export, including user layouts.
+* Strengthened custom menu link capability checks.
+* Added automated WordPress integration, package, and listing-asset checks.
+* Added complete WordPress.org screenshots, icon, and banner materials.
 
 = 1.1.3 =
 * Visual drag-and-drop menu editor with custom headings.
