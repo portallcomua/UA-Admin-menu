@@ -107,6 +107,7 @@ function findNode(nodes, id) {
     const addedLink = editor.page.locator('#adminmenu a[href*="uaam-custom-"]').filter({ hasText: 'QA Added Link' });
     await addedLink.waitFor();
     assert.equal(await addedLink.getAttribute('target'), '_blank', 'new custom link is visible to the allowed role and opens in a new tab');
+    assert.equal(await addedLink.getAttribute('rel'), 'noopener noreferrer', 'new-tab links use safe opener isolation');
     assert.equal(await editor.page.locator('#adminmenu a[href*="post_type=page"]').count(), 0, 'user-specific visibility form hides the additional Pages entry');
     await editor.context.close();
     editor = null;
