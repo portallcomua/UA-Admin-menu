@@ -707,9 +707,11 @@ function uaam_apply_user_layout() {
     var direct=document.getElementById(id);
     if(direct && root.contains(direct))return direct;
     var links=root.querySelectorAll('a');
+    // Match submenu slugs exactly. A substring match can confuse similar
+    // entries such as edit.php and edit.php?post_type=page.
     for(var i=0;i<links.length;i++){
       var href=links[i].getAttribute('href')||'';
-      if(href===id || href.indexOf(id)>=0)return links[i].closest('li');
+      if(href===id)return links[i].closest('li');
     }
     return null;
   }
