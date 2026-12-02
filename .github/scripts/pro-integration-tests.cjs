@@ -131,12 +131,17 @@ function findNode(nodes, id) {
     const savedGroupId = await savedGroupItem.getAttribute('data-id');
     const firstRootId = await admin.page.locator('#uaam-root > li').first().getAttribute('data-id');
     assert.notEqual(firstRootId, savedGroupId, 'new group starts below the existing group');
-    const firstRootRow = admin.page.locator('#uaam-root > li').first().locator('> .uaam-row');
-    await savedGroupItem.locator('> .uaam-row').dragTo(firstRootRow, {
-      sourcePosition: { x: 24, y: 18 },
-      targetPosition: { x: 24, y: 2 }
-    });
-    await admin.page.waitForFunction(id => document.querySelector('#uaam-root')?.firstElementChild?.getAttribute('data-id') === id, savedGroupId);
+    const sourceRow = savedGroupItem.locator(':scope > .uaam-row');
+    const firstRootRow = admin.page.locator('#uaam-root > li').first().locator(':scope > .uaam-row');
+    const sourceBox = await sourceRow.boundingBox();
+    const targetBox = await firstRootRow.boundingBox();
+    assert.ok(sourceBox && targetBox, 'source and target menu rows have visible bounds');
+    await admin.page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
+    await admin.page.mouse.down();
+    await admin.page.mouse.move(sourceBox.x + sourceBox.width / 2 + 6, sourceBox.y + sourceBox.height / 2 + 6, { steps: 6 });
+    await admin.page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + 2, { steps: 24 });
+    await admin.page.mouse.up();
+    await admin.page.waitForFunction(id => document.querySelector('#uaam-root')?.firstElementChild?.getAttribute('data-id') === id, savedGroupId, { timeout: 10000 });
 
     const dashboardItem = admin.page.locator('#uaam-root > li[data-id="menu-dashboard"]');
     await dashboardItem.locator('.uaam-delete').click();
