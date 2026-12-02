@@ -117,6 +117,7 @@ namespace {
             'custom_links' => get_option('uaam_pro_custom_links', array()),
             'templates' => get_option('uaam_pro_templates', array()),
             'lock' => get_option('uaam_pro_menu_lock', array()),
+            'current_user_id' => get_current_user_id(),
         ));
     });
 }
