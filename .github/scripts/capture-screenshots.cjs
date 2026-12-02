@@ -51,7 +51,7 @@ const path = require('path');
     const liveGroup = page.locator('#adminmenu .uaam-custom-group > a').first();
     const liveGroupItem = page.locator('#adminmenu .uaam-custom-group').filter({ hasText: 'Live Test Group' });
     const liveGroupSubmenu = liveGroupItem.locator(':scope > ul.wp-submenu');
-    const pluginHandle = page.locator('#adminmenu li#menu-dashboard > a .uaam-live-handle');
+    const pluginHandle = page.locator('#adminmenu li#toplevel_page_uaam-screenshot-plugin > a .uaam-live-handle');
     await pluginHandle.waitFor();
     const liveSourceBox = await pluginHandle.boundingBox();
     const liveTargetBox = await liveGroupSubmenu.boundingBox();
@@ -67,7 +67,7 @@ const path = require('path');
     await page.mouse.up();
     await page.waitForFunction(() => {
       const group = Array.from(document.querySelectorAll('#adminmenu .uaam-custom-group')).find(node => node.textContent.includes('Live Test Group'));
-      return !!(group && group.querySelector(':scope > ul.wp-submenu > li#menu-dashboard'));
+      return !!(group && group.querySelector(':scope > ul.wp-submenu > li#toplevel_page_uaam-screenshot-plugin'));
     });
     const liveDragEvents = await page.evaluate(() => window.__uaamLiveSortEvents || []);
     if (!liveDragEvents.includes('sortstop')) throw new Error('Live sidebar sortable did not finish the drag: ' + JSON.stringify(liveDragEvents));
@@ -88,7 +88,7 @@ const path = require('path');
     await page.reload({ waitUntil: 'networkidle' });
     const restoredLiveGroup = page.locator('#adminmenu .uaam-custom-group').filter({ hasText: 'Live Test Group' });
     await restoredLiveGroup.waitFor();
-    await restoredLiveGroup.locator(':scope > ul.wp-submenu > li#menu-dashboard').waitFor();
+    await restoredLiveGroup.locator(':scope > ul.wp-submenu > li#toplevel_page_uaam-screenshot-plugin').waitFor();
 
     await page.goto(settings, { waitUntil: 'networkidle' });
     await page.locator('.uaam-live-setting form button').click();
