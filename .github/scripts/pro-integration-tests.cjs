@@ -347,6 +347,12 @@ function findNode(nodes, id) {
     secondAdmin = await login(browser, 'secondadmin', 'uaam-test-password');
     await secondAdmin.page.goto(SETTINGS, { waitUntil: 'networkidle' });
     await secondAdmin.page.locator('.notice.notice-warning').waitFor();
+    const secondAdminLockState = await state(secondAdmin.page);
+    console.log('UAAM lock ownership diagnostics:', JSON.stringify({
+      lock: secondAdminLockState.lock,
+      current_user_id: secondAdminLockState.current_user_id,
+      admin_user_id: current.lock.owner
+    }));
     const blockedStatus = await secondAdmin.page.evaluate(async () => {
       const body = new URLSearchParams();
       body.set('action', 'uaam_save_layout');
@@ -362,13 +368,20 @@ function findNode(nodes, id) {
     });
     assert.equal(blockedStatus, 403, 'another administrator cannot save over a locked menu');
     const lockedImportForm = secondAdmin.page.locator('form:has(input[name="action"][value="uaam_pro_import"])');
-    const blockedImportStatus = await lockedImportForm.evaluate(async form => {
+    const blockedImportResult = await lockedImportForm.evaluate(async form => {
       const body = new FormData(form);
       body.set('settings_json', JSON.stringify({ layout: [] }));
       const response = await fetch(form.action, { method: 'POST', credentials: 'same-origin', body });
-      return response.status;
+      return {
+        status: response.status,
+        url: response.url,
+        redirected: response.redirected,
+        action: form.action,
+        responseText: (await response.text()).slice(0, 180)
+      };
     });
-    assert.equal(blockedImportStatus, 403, 'another administrator cannot bypass the lock by importing a menu backup');
+    console.log('UAAM locked import diagnostics:', JSON.stringify(blockedImportResult));
+    assert.equal(blockedImportResult.status, 403, 'another administrator cannot bypass the lock by importing a menu backup');
 
     // Release the test lock as its owner.
     await admin.page.goto(SETTINGS, { waitUntil: 'networkidle' });
