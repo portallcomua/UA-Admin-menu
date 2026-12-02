@@ -8,7 +8,11 @@ const path = require('path');
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
-  page.on('pageerror', error => console.log('UAAM browser page error:', error.stack || error.message));
+  const browserPageErrors = [];
+  page.on('pageerror', error => {
+    browserPageErrors.push(error.stack || error.message);
+    console.log('UAAM browser page error:', error.stack || error.message);
+  });
   page.on('console', message => {
     if (message.type() === 'error') console.log('UAAM browser console error:', message.text());
   });
@@ -185,6 +189,7 @@ const path = require('path');
     await page.goto(settings, { waitUntil: 'networkidle' });
     await page.locator('#uaam-root').waitFor();
     await page.screenshot({ path: path.join(out, 'screenshot-6.png'), fullPage: true });
+    assert.deepEqual(browserPageErrors, [], 'WordPress admin pages initialize without JavaScript runtime errors');
   } finally {
     await browser.close();
   }
