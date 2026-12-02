@@ -65,12 +65,22 @@ const path = require('path');
     await page.mouse.move(liveSourceBox.x + liveSourceBox.width / 2 + 10, liveSourceBox.y + liveSourceBox.height / 2 + 10, { steps: 8 });
     await page.mouse.move(liveTargetBox.x + liveTargetBox.width / 2, liveTargetBox.y + liveTargetBox.height - 8, { steps: 30 });
     await page.mouse.up();
+    const liveDragDiagnostics = await page.evaluate(() => {
+      const group = Array.from(document.querySelectorAll('#adminmenu .uaam-custom-group')).find(node => node.textContent.includes('Live Test Group'));
+      const pluginItem = document.querySelector('#toplevel_page_uaam-screenshot-plugin');
+      return {
+        events: window.__uaamLiveSortEvents || [],
+        groupChildren: group ? Array.from(group.querySelectorAll(':scope > ul.wp-submenu > li')).map(node => node.id) : [],
+        pluginParent: pluginItem && pluginItem.parentElement ? pluginItem.parentElement.className : '',
+        targetRect: group ? group.querySelector(':scope > ul.wp-submenu').getBoundingClientRect().toJSON() : null
+      };
+    });
+    console.log('UAAM live sidebar drag diagnostics:', JSON.stringify(liveDragDiagnostics));
     await page.waitForFunction(() => {
       const group = Array.from(document.querySelectorAll('#adminmenu .uaam-custom-group')).find(node => node.textContent.includes('Live Test Group'));
       return !!(group && group.querySelector(':scope > ul.wp-submenu > li#toplevel_page_uaam-screenshot-plugin'));
     });
-    const liveDragEvents = await page.evaluate(() => window.__uaamLiveSortEvents || []);
-    if (!liveDragEvents.includes('sortstop')) throw new Error('Live sidebar sortable did not finish the drag: ' + JSON.stringify(liveDragEvents));
+    if (!liveDragDiagnostics.events.includes('sortstop')) throw new Error('Live sidebar sortable did not finish the drag: ' + JSON.stringify(liveDragDiagnostics));
     if (await liveGroup.count()) await liveGroup.click();
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(out, 'screenshot-5.png'), fullPage: true });
