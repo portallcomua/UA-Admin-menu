@@ -232,9 +232,14 @@ function findNode(nodes, id) {
     const exportedEditor = originalEditorKey ? backup.user_hidden[originalEditorKey] : null;
     assert.ok(exportedEditor && exportedEditor.hidden_ids.includes('menu-comments'), 'export identifies hidden users by login/email');
     const editorId = Number(originalEditorKey.replace('user-', ''));
+    const originalLayoutKey = Object.keys(backup.user_layouts || {}).find(key => backup.user_layouts[key].user_login === 'editoruser');
+    const exportedPersonalLayout = originalLayoutKey ? backup.user_layouts[originalLayoutKey] : null;
+    assert.ok(exportedPersonalLayout && containsLabel(exportedPersonalLayout.layout, 'Editor Personal Layout'), 'export includes each user's personal menu layout');
     // Simulate a different site's user-ID sequence; import must resolve by login/email.
     backup.user_hidden['user-99999'] = exportedEditor;
     delete backup.user_hidden[originalEditorKey];
+    backup.user_layouts['user-99998'] = exportedPersonalLayout;
+    delete backup.user_layouts[originalLayoutKey];
 
     await admin.page.goto(SETTINGS + '&uaam_edit_role=editor', { waitUntil: 'networkidle' });
     const importForm = admin.page.locator('form:has(input[name="action"][value="uaam_pro_import"])');
@@ -243,6 +248,7 @@ function findNode(nodes, id) {
     await admin.page.waitForLoadState('networkidle');
     current = await state(admin.page);
     assert.ok(current.user_hidden[editorId] && current.user_hidden[editorId].includes('menu-comments'), 'import restores user visibility by login/email even when the exported numeric ID differs');
+    assert.ok(containsLabel(current.editor_personal_layout, 'Editor Personal Layout'), 'import restores each user's personal layout by login/email');
 
     // The lock owner can edit; a second administrator cannot save while locked.
     const lockForm = admin.page.locator('form:has(input[name="action"][value="uaam_pro_toggle_lock"])');
