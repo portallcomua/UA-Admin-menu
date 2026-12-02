@@ -390,6 +390,7 @@ function uaam_save_layout() {
     if (!isset($_POST['layout'])) {
         wp_send_json_error(array('message' => 'invalid_layout'), 400);
     }
+    // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON is decoded and recursively sanitized by uaam_sanitize_layout() before it is stored.
     $raw_input = wp_unslash($_POST['layout']);
     if (!is_string($raw_input)) {
         wp_send_json_error(array('message' => 'invalid_layout'), 400);
