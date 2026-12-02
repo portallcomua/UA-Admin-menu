@@ -75,11 +75,14 @@ const path = require('path');
       config: window.UAAM_REORDER ? { dragMode: window.UAAM_REORDER.dragMode, layoutCount: (window.UAAM_REORDER.layout || []).length } : null,
       sortable: !!(window.jQuery && window.jQuery.fn.sortable),
       menu: !!document.getElementById('adminmenu'),
+      requiredMenuItems: ['menu-dashboard','menu-posts','menu-media','menu-pages','menu-comments'].map(id => ({ id, present: !!document.querySelector('#adminmenu li#' + id) })),
       bar: !!document.getElementById('uaam-live-bar'),
       errors: Array.from(document.querySelectorAll('script')).filter(script => script.src.includes('ua-admin-menu')).map(script => script.src)
     }));
     console.log('UAAM live sidebar state:', JSON.stringify(liveState));
     await page.locator('#uaam-live-bar').waitFor({ timeout: 10000 });
+    const missingMenuItems = liveState.requiredMenuItems.filter(item => !item.present);
+    if (missingMenuItems.length) throw new Error('Live menu is missing expected WordPress entries: ' + JSON.stringify(missingMenuItems));
     assert.equal(await page.locator('#adminmenu a[href="post-new.php"]').count(), 0, 'hidden nested submenu item is removed from the real sidebar');
     await page.screenshot({ path: path.join(out, 'screenshot-4.png'), fullPage: true });
 
