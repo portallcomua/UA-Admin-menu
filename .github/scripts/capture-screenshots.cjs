@@ -83,12 +83,16 @@ const path = require('path');
     await page.mouse.move(groupHandleBox.x + groupHandleBox.width / 2 + 8, groupHandleBox.y + groupHandleBox.height / 2 + 8, { steps: 6 });
     await page.mouse.move(dashboardBox.x + 35, dashboardBox.y + 3, { steps: 30 });
     await page.mouse.up();
+    const groupSortDiagnostics = await page.evaluate(() => ({
+      events: window.__uaamGroupSortEvents || [],
+      rootChildren: Array.from(document.querySelectorAll('#adminmenu > li')).slice(0, 5).map(node => ({ id: node.id, label: node.textContent.trim().slice(0, 50), classes: node.className }))
+    }));
+    console.log('UAAM live group reorder diagnostics:', JSON.stringify(groupSortDiagnostics));
     await page.waitForFunction(() => {
       const first = document.querySelector('#adminmenu > li');
       return !!(first && first.classList.contains('uaam-custom-group') && first.textContent.includes('My Plugins'));
     });
-    const groupSortEvents = await page.evaluate(() => window.__uaamGroupSortEvents || []);
-    if (!groupSortEvents.includes('sortstop')) throw new Error('Live sidebar group reorder did not finish: ' + JSON.stringify(groupSortEvents));
+    if (!groupSortDiagnostics.events.includes('sortstop')) throw new Error('Live sidebar group reorder did not finish: ' + JSON.stringify(groupSortDiagnostics));
 
     const liveSourceBox = await pluginHandle.boundingBox();
     const liveTargetBox = await liveGroupSubmenu.boundingBox();
