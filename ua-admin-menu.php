@@ -700,12 +700,13 @@ function uaam_apply_user_layout() {
     wp_add_inline_script('uaam-reorder', 'window.UAAM_REORDER=' . wp_json_encode($data) . ';');
     $js = <<<'JS'
 (function($){
-  var cfg=window.UAAM_REORDER||{}, liveMenu=null, liveHistory=[], liveFuture=[], restoring=false;
+  var cfg=window.UAAM_REORDER||{}, liveMenu=null, liveHistory=[], liveFuture=[], restoring=false, menuItemsBySlug={};
   function findItem(id){
     var root=document.getElementById('adminmenu');
     if(!root)return null;
     var direct=document.getElementById(id);
     if(direct && root.contains(direct))return direct;
+    if(menuItemsBySlug[id])return menuItemsBySlug[id];
     var links=root.querySelectorAll('a');
     // Match submenu slugs exactly. A substring match can confuse similar
     // entries such as edit.php and edit.php?post_type=page.
@@ -768,6 +769,17 @@ function uaam_apply_user_layout() {
     if(!cfg.layout||!cfg.layout.length)return;
     var menu=document.getElementById('adminmenu');if(!menu)return;
     var original=Array.prototype.slice.call(menu.children),used={};
+    // Keep references to original menu entries before rebuilding nested lists.
+    // A submenu can be detached before its children are rendered elsewhere.
+    menuItemsBySlug={};
+    Array.prototype.slice.call(menu.querySelectorAll('li[id]')).forEach(function(li){
+      if(li.id)menuItemsBySlug[li.id]=li;
+    });
+    Array.prototype.slice.call(menu.querySelectorAll('a')).forEach(function(anchor){
+      var href=anchor.getAttribute('href')||'';
+      var item=anchor.closest('li');
+      if(href&&item&&!menuItemsBySlug[href])menuItemsBySlug[href]=item;
+    });
     function mark(nodes){(nodes||[]).forEach(function(n){if(n.type==='item')used[n.id]=true;mark(n.children||[]);});}
     mark(cfg.layout);
     var root=document.createElement('ul');root.id='adminmenu';
