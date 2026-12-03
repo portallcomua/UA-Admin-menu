@@ -4,6 +4,9 @@ const { chromium } = require('playwright');
 
 const BASE = 'http://127.0.0.1:8080';
 const SETTINGS = BASE + '/wp-admin/options-general.php?page=ua-admin-menu';
+const MAIN_PLUGIN = fs.readFileSync('ua-admin-menu.php', 'utf8');
+const EXPECTED_VERSION = (MAIN_PLUGIN.match(/^\\s*\\* Version:\\s*([^\\s]+)/m) || [])[1];
+assert.ok(EXPECTED_VERSION, 'plugin header exposes a version for the updater test');
 
 async function login(browser, username, password) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
@@ -82,7 +85,7 @@ function findNode(nodes, id) {
       return response.json();
     });
     assert.equal(updater.success, true, 'PRO updater can resolve the latest release');
-    assert.equal(updater.data.version, '1.2.2', 'PRO updater reads the release tag');
+    assert.equal(updater.data.version, EXPECTED_VERSION, 'PRO updater reads the current release tag');
     assert.equal(updater.data.package, 'https://github.com/portallcomua/UA-Admin-menu/releases/latest/download/ua-admin-menu-pro.zip', 'PRO updater uses the permanent PRO ZIP URL');
     assert.deepEqual(updater.data.requests, ['latest', 'asset'], 'PRO updater avoids the rate-limited GitHub REST API');
 
