@@ -1,5 +1,5 @@
 name: Package marketing assets
-# Refresh product page and graphics bundle after the latest content update
+# Refresh product page, graphics and current WordPress screenshots bundle
 on:
   push:
     branches: [main]
