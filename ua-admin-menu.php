@@ -2,7 +2,7 @@
 /**
  * Plugin Name: UA Admin Menu
  * Description: Organize the WordPress admin menu with drag-and-drop groups and nested submenus.
- * Version: 1.2.0
+ * Version: 1.2.1
  * Author: UAServer
  * Author URI: https://uaserver.pp.ua/
  * License: GPL-2.0-or-later
@@ -13,7 +13,7 @@
  */
 if (!defined('ABSPATH')) exit;
 
-define('UAAM_VERSION', '1.2.0');
+define('UAAM_VERSION', '1.2.1');
 define('UAAM_FILE', __FILE__);
 define('UAAM_DIR', plugin_dir_path(__FILE__));
 define('UAAM_SLUG', 'ua-admin-menu');
@@ -164,6 +164,7 @@ function uaam_render_nodes($nodes) {
             echo '<button type="button" class="button-link uaam-rename">' . esc_html(uaam_text('Перейменувати', 'Rename')) . '</button>';
         } else {
             echo '<span class="dashicons dashicons-menu"></span><span class="uaam-item-label">' . esc_html($label) . '</span>';
+            echo '<label class="uaam-hide-toggle"><input type="checkbox" class="uaam-hide-checkbox" ' . checked($hidden, true, false) . '> <span>' . esc_html(uaam_text('Не відображати', 'Do not display')) . '</span></label>';
         }
         echo '<button type="button" class="button-link uaam-delete" title="' . esc_attr(uaam_text('Приховати пункт меню', 'Hide menu item')) . '">' . esc_html(uaam_text('Видалити', 'Delete')) . '</button>';
         echo '<button type="button" class="button-link uaam-restore">' . esc_html(uaam_text('Відновити', 'Restore')) . '</button>';
@@ -477,7 +478,8 @@ function uaam_enqueue_admin($hook) {
             'restore' => uaam_text('Відновити', 'Restore'),
             'rename' => uaam_text('Перейменувати', 'Rename'),
             'expand' => uaam_text('Розгорнути підпункти', 'Expand submenu'),
-            'collapse' => uaam_text('Згорнути підпункти', 'Collapse submenu')
+            'collapse' => uaam_text('Згорнути підпункти', 'Collapse submenu'),
+            'hide' => uaam_text('Не відображати', 'Do not display')
         )
     );
     wp_add_inline_script('uaam-admin', 'window.UAAM=' . wp_json_encode($data) . ';');
@@ -520,6 +522,7 @@ function uaam_enqueue_admin($hook) {
     $row.append(group?'<span class="dashicons dashicons-category"></span>':'<span class="dashicons dashicons-menu"></span>');
     var $label=group?$('<strong class="uaam-item-label"></strong>'):$('<span class="uaam-item-label"></span>');
     $label.text(node.label||'');$row.append($label);
+    if(!group){var $hide=$('<label class="uaam-hide-toggle"><input type="checkbox" class="uaam-hide-checkbox"> <span></span></label>');$hide.find('input').prop('checked',hidden);$hide.find('span').text(UAAM.strings.hide);$row.append($hide);}
     if(group)$row.append(makeButton('uaam-rename',UAAM.strings.rename));
     $row.append(makeButton('uaam-delete',UAAM.strings.delete));
     $row.append(makeButton('uaam-restore',UAAM.strings.restore));
@@ -545,7 +548,7 @@ function uaam_enqueue_admin($hook) {
         connectWith:'.uaam-sort-list',
         items:'> li.uaam-sort-item:not(.uaam-hidden-item)',
         handle:'.uaam-row',
-        cancel:'.uaam-toggle,.uaam-rename,.uaam-delete,.uaam-restore',
+        cancel:'.uaam-toggle,.uaam-rename,.uaam-delete,.uaam-restore,.uaam-hide-toggle',
         placeholder:'uaam-placeholder',
         tolerance:'pointer',
         forcePlaceholderSize:true,
@@ -597,7 +600,7 @@ function uaam_enqueue_admin($hook) {
     });
     $(document).on('click','.uaam-toggle',function(e){e.preventDefault();e.stopPropagation();toggleItem($(this).closest('.uaam-sort-item'));});
     $(document).on('click','.uaam-row',function(e){
-      if($(e.target).closest('.uaam-toggle,.uaam-rename,.uaam-delete,.uaam-restore,.uaam-drag').length)return;
+      if($(e.target).closest('.uaam-toggle,.uaam-rename,.uaam-delete,.uaam-restore,.uaam-hide-toggle,.uaam-drag').length)return;
       toggleItem($(this).closest('.uaam-sort-item'));
     });
     $(document).on('click','.uaam-rename',function(){
@@ -605,6 +608,7 @@ function uaam_enqueue_admin($hook) {
       var value=window.prompt(UAAM.strings.group,$label.text());
       if(value&&value.trim()){$label.text(value.trim());remember();}
     });
+    $(document).on('change','.uaam-hide-checkbox',function(){var $li=$(this).closest('.uaam-sort-item');setHidden($li,this.checked);remember();});
     $(document).on('click','.uaam-delete',function(){
       var $li=$(this).closest('.uaam-sort-item');
       if($li.attr('data-type')==='group'){
@@ -640,7 +644,7 @@ function uaam_enqueue_admin($hook) {
 })(jQuery);
 JS;
     wp_add_inline_script('uaam-admin', $js);
-    $css = '.uaam-pro-card{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#fff;border:1px solid #c3c4c7;border-left:4px solid #2271b1;padding:12px 14px;margin:16px 0;max-width:760px}.uaam-pro-card>span{color:#50575e}.uaam-pro-active{font-weight:600;color:#16803c!important}.uaam-pro-buy{margin-left:auto}.uaam-layout-scope{max-width:760px;margin:16px 0;padding:12px;background:#fff;border:1px solid #c3c4c7}.uaam-layout-scope select{min-width:220px}.uaam-wrap{max-width:900px}.uaam-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:18px 0}.uaam-editor{max-width:760px}.uaam-sort-list{list-style:none;margin:0 0 0 22px;min-height:22px;padding:4px}.uaam-editor>#uaam-root{margin-left:0;background:#fff;border:1px solid #c3c4c7;padding:12px}.uaam-sort-item{margin:5px 0}.uaam-sort-item.uaam-collapsed>.uaam-sort-list{display:none}.uaam-sort-item[data-type=group]>.uaam-sort-list{display:block;min-height:22px;border:1px dashed #c3c4c7;border-radius:3px}.uaam-sort-item[data-type=group].uaam-collapsed>.uaam-sort-list:not(:empty){display:none}.uaam-sort-item[data-type=group].uaam-collapsed>.uaam-sort-list:empty{display:block}.uaam-toggle{border:0;background:transparent;padding:0 2px;cursor:pointer;color:#50575e;display:inline-flex;align-items:center}.uaam-toggle .dashicons{font-size:18px;width:18px;height:18px}.uaam-row{display:flex;align-items:center;gap:9px;min-height:38px;padding:5px 10px;background:#f6f7f7;border:1px solid #c3c4c7;border-radius:3px;cursor:move}.uaam-drag{cursor:move;margin-left:auto;color:#646970}.uaam-sort-item[data-type=group]>.uaam-row{background:#eaf3fb;border-color:#8cabc5}.uaam-row .uaam-rename{margin-left:auto}.uaam-row .uaam-delete,.uaam-row .uaam-restore{color:#b32d2e}.uaam-row .uaam-restore{display:none;color:#2271b1}.uaam-hidden-item>.uaam-row{opacity:.55;background:#f0f0f1}.uaam-hidden-item>.uaam-row .uaam-delete{display:none}.uaam-hidden-item>.uaam-row .uaam-restore{display:inline}.uaam-placeholder{height:42px;border:2px dashed #2271b1;background:#f0f6fc;margin:5px 0}#uaam-status{font-weight:600}';
+    $css = '.uaam-pro-card{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#fff;border:1px solid #c3c4c7;border-left:4px solid #2271b1;padding:12px 14px;margin:16px 0;max-width:760px}.uaam-pro-card>span{color:#50575e}.uaam-pro-active{font-weight:600;color:#16803c!important}.uaam-pro-buy{margin-left:auto}.uaam-layout-scope{max-width:760px;margin:16px 0;padding:12px;background:#fff;border:1px solid #c3c4c7}.uaam-layout-scope select{min-width:220px}.uaam-wrap{max-width:900px}.uaam-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:18px 0}.uaam-editor{max-width:760px}.uaam-sort-list{list-style:none;margin:0 0 0 22px;min-height:22px;padding:4px}.uaam-editor>#uaam-root{margin-left:0;background:#fff;border:1px solid #c3c4c7;padding:12px}.uaam-sort-item{margin:5px 0}.uaam-sort-item.uaam-collapsed>.uaam-sort-list{display:none}.uaam-sort-item[data-type=group]>.uaam-sort-list{display:block;min-height:22px;border:1px dashed #c3c4c7;border-radius:3px}.uaam-sort-item[data-type=group].uaam-collapsed>.uaam-sort-list:not(:empty){display:none}.uaam-sort-item[data-type=group].uaam-collapsed>.uaam-sort-list:empty{display:block}.uaam-toggle{border:0;background:transparent;padding:0 2px;cursor:pointer;color:#50575e;display:inline-flex;align-items:center}.uaam-toggle .dashicons{font-size:18px;width:18px;height:18px}.uaam-row{display:flex;align-items:center;gap:9px;min-height:38px;padding:5px 10px;background:#f6f7f7;border:1px solid #c3c4c7;border-radius:3px;cursor:move}.uaam-drag{cursor:move;margin-left:auto;color:#646970}.uaam-sort-item[data-type=group]>.uaam-row{background:#eaf3fb;border-color:#8cabc5}.uaam-row .uaam-rename{margin-left:auto}.uaam-hide-toggle{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#50575e;white-space:nowrap;cursor:pointer}.uaam-hide-toggle input{margin:0}.uaam-row .uaam-delete,.uaam-row .uaam-restore{color:#b32d2e}.uaam-row .uaam-restore{display:none;color:#2271b1}.uaam-hidden-item>.uaam-row{opacity:.55;background:#f0f0f1}.uaam-hidden-item>.uaam-row .uaam-delete{display:none}.uaam-hidden-item>.uaam-row .uaam-restore{display:inline}.uaam-placeholder{height:42px;border:2px dashed #2271b1;background:#f0f6fc;margin:5px 0}#uaam-status{font-weight:600}';
     wp_register_style('uaam-admin-style', false, array(), UAAM_VERSION);
     wp_enqueue_style('uaam-admin-style');
     wp_add_inline_style('uaam-admin-style', $css);
