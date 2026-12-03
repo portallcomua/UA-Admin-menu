@@ -27,6 +27,8 @@ const path = require('path');
     const settings = 'http://127.0.0.1:8080/wp-admin/options-general.php?page=ua-admin-menu';
     await page.goto(settings, { waitUntil: 'networkidle' });
     await page.locator('#uaam-root').waitFor();
+    await page.locator('#uaam-root .uaam-hide-toggle').first().waitFor();
+    assert.ok(await page.locator('#uaam-root .uaam-hide-toggle').first().isVisible(), 'the explicit Do not display switch is visible in the editor screenshot');
     await page.screenshot({ path: path.join(out, 'screenshot-1.png'), fullPage: true });
 
     const contentGroup = page.locator('#uaam-root > li[data-id="group-content"]');
