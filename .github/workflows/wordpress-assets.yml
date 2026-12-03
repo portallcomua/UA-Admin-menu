@@ -138,6 +138,8 @@ jobs:
             --exclude='readme.txt' \
             --exclude='README.md' \
             --exclude='README' \
+            --exclude='PRODUCT-PAGE.md' \
+            --exclude='product-page.html' \
             --exclude='tests/' \
             --exclude='build/' \
             --exclude='dist/' \
