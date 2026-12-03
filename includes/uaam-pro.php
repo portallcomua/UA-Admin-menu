@@ -10,6 +10,25 @@ function uaam_pro_service_id() {
     return function_exists($fn) ? (int) call_user_func($fn, 'ua-admin-menu') : 0;
 }
 
+function uaam_pro_payment_links() {
+    $id = uaam_pro_service_id();
+    if ($id < 1 || !class_exists('\\\\UAPM\\\\PayBox\\\\UPB_Services')) return array('', '');
+    $service = call_user_func('\\\\UAPM\\\\PayBox\\\\UPB_Services::get', $id);
+    if (!is_array($service)) return array('', '');
+    $freemius = '';
+    if (class_exists('\\\\UAPM\\\\PayBox\\\\UPB_Freemius')) {
+        $freemius = (string) call_user_func('\\\\UAPM\\\\PayBox\\\\UPB_Freemius::checkout_url', $service);
+    }
+    if (!$freemius && !empty($service['checkout_url'])) $freemius = (string) $service['checkout_url'];
+    $privat = '';
+    if (!empty($service['privat_konvert_enabled']) && !empty($service['privat_konvert_url'])) {
+        $privat = (string) $service['privat_konvert_url'];
+    } elseif (!empty($service['privat_enabled']) && !empty($service['privat_url'])) {
+        $privat = (string) $service['privat_url'];
+    }
+    return array(esc_url($freemius), esc_url($privat));
+}
+
 function uaam_pro_is_active() {
     $id = uaam_pro_service_id();
     $fn = '\\UAPM\\PayBox\\wcc_check_user_premium';
@@ -44,7 +63,11 @@ function uaam_pro_roles() {
 
 function uaam_pro_render_tools() {
     if (!uaam_pro_is_active()) {
-        echo '<div class="uaam-pro-upsell"><h2>' . esc_html(uaam_text('Розширені можливості PRO', 'Advanced PRO features')) . '</h2><p>' . esc_html(uaam_text('Після активації довічної ліцензії відкриються керування меню за ролями, власні посилання, шаблони, імпорт/експорт і блокування структури.', 'Activate the lifetime license to unlock role-based menu access, custom links, templates, import/export and menu locking.')) . '</p></div>';
+        echo '<div class="uaam-pro-upsell"><h2>' . esc_html(uaam_text('Розширені можливості PRO', 'Advanced PRO features')) . '</h2><p>' . esc_html(uaam_text('Після активації довічної ліцензії відкриються керування меню за ролями, власні посилання, шаблони, імпорт/експорт і блокування структури.', 'Activate the lifetime license to unlock role-based menu access, custom links, templates, import/export and menu locking.')) . '</p>';
+        list($freemius_url, $privat_url) = uaam_pro_payment_links();
+        if ($freemius_url) echo '<p><a class="button button-primary" href="' . esc_url($freemius_url) . '" target="_blank" rel="noopener noreferrer">' . esc_html(uaam_text('Придбати PRO через Freemius', 'Buy PRO with Freemius')) . '</a></p>';
+        if ($privat_url) echo '<p><a class="button" href="' . esc_url($privat_url) . '" target="_blank" rel="noopener noreferrer">' . esc_html(uaam_text('Оплатити через Приват Конверт', 'Pay with Privat Konvert')) . '</a></p>';
+        echo '</div>';
         return;
     }
     $rules = get_option('uaam_pro_role_rules', array());
