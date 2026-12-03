@@ -21,6 +21,8 @@ jobs:
           test -f marketing-assets/banner.svg
           test -f marketing-assets/product-page.html
           mkdir -p dist
+          mkdir -p marketing-assets/wordpress.org-assets
+          cp -R wordpress.org-assets/screenshot-*.png wordpress.org-assets/icon-*.png wordpress.org-assets/banner-*.png marketing-assets/wordpress.org-assets/
           cd marketing-assets
           zip -qr ../dist/marketing-assets.zip .
           cd ..
