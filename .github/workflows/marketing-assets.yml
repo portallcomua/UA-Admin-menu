@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'marketing-assets/**'
+      - 'wordpress.org-assets/**'
       - '.github/workflows/marketing-assets.yml'
   workflow_dispatch:
 permissions:
