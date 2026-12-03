@@ -1,6 +1,10 @@
 name: Generate WordPress.org listing assets
 
 on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'wordpress.org-assets/**'
   pull_request:
     branches: [main]
     paths-ignore:
@@ -193,9 +197,9 @@ jobs:
           if-no-files-found: error
 
       - name: Commit generated assets to the working branch
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
         env:
-          TARGET_BRANCH: ${{ github.event.pull_request.head.ref }}
+          TARGET_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
