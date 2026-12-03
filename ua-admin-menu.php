@@ -2,7 +2,7 @@
 /**
  * Plugin Name: UA Admin Menu
  * Description: Organize the WordPress admin menu with drag-and-drop groups and nested submenus.
- * Version: 1.2.2
+ * Version: 1.2.3
  * Author: UAServer
  * Author URI: https://uaserver.pp.ua/
  * License: GPL-2.0-or-later
@@ -13,7 +13,7 @@
  */
 if (!defined('ABSPATH')) exit;
 
-define('UAAM_VERSION', '1.2.2');
+define('UAAM_VERSION', '1.2.3');
 define('UAAM_FILE', __FILE__);
 define('UAAM_DIR', plugin_dir_path(__FILE__));
 define('UAAM_SLUG', 'ua-admin-menu');
