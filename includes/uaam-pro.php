@@ -12,12 +12,12 @@ function uaam_pro_service_id() {
 
 function uaam_pro_payment_links() {
     $id = uaam_pro_service_id();
-    if ($id < 1 || !class_exists('\\\\UAPM\\\\PayBox\\\\UPB_Services')) return array('', '');
-    $service = call_user_func('\\\\UAPM\\\\PayBox\\\\UPB_Services::get', $id);
+    if ($id < 1 || !class_exists('\\UAPM\\PayBox\\UPB_Services')) return array('', '');
+    $service = call_user_func('\\UAPM\\PayBox\\UPB_Services::get', $id);
     if (!is_array($service)) return array('', '');
     $freemius = '';
-    if (class_exists('\\\\UAPM\\\\PayBox\\\\UPB_Freemius')) {
-        $freemius = (string) call_user_func('\\\\UAPM\\\\PayBox\\\\UPB_Freemius::checkout_url', $service);
+    if (class_exists('\\UAPM\\PayBox\\UPB_Freemius')) {
+        $freemius = (string) call_user_func('\\UAPM\\PayBox\\UPB_Freemius::checkout_url', $service);
     }
     if (!$freemius && !empty($service['checkout_url'])) $freemius = (string) $service['checkout_url'];
     $privat = '';
