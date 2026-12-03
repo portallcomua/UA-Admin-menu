@@ -124,6 +124,8 @@ jobs:
             --exclude='wordpress-org-assets/' \
             --exclude='README.md' \
             --exclude='README' \
+            --exclude='PRODUCT-PAGE.md' \
+            --exclude='product-page.html' \
             --exclude='tests/' \
             --exclude='*.zip' \
             --exclude='build/' \
@@ -140,6 +142,8 @@ jobs:
             --exclude='readme.txt' \
             --exclude='README.md' \
             --exclude='README' \
+            --exclude='PRODUCT-PAGE.md' \
+            --exclude='product-page.html' \
             --exclude='tests/' \
             --exclude='*.zip' \
             --exclude='build/' \
