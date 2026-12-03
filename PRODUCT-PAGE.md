@@ -30,7 +30,9 @@ Free містить основні інструменти організації
 
 **Вартість: $9.99 — одноразова оплата за один сайт.** Локальна копія для localhost підтримується.
 
-[Придбати PRO](https://uaserver.pp.ua/)
+Кнопка оплати через UA Project Manager / UA Pay Box:
+
+`[upb_pay id="ua-admin-menu" button="Придбати PRO"]`
 
 [Завантажити UA Admin Menu PRO](https://github.com/portallcomua/UA-Admin-menu/releases/latest/download/ua-admin-menu-pro.zip)
 
