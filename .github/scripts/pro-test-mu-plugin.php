@@ -72,8 +72,12 @@ namespace {
         }
         if ('https://github.com/portallcomua/UA-Admin-menu/releases/latest' === $url) {
             $GLOBALS['uaam_test_http_log'][] = 'latest';
+            $version = defined('UAAM_VERSION') ? UAAM_VERSION : '1.2.4';
+            $parts = array_map('intval', explode('.', $version));
+            $parts[2] = (isset($parts[2]) ? $parts[2] : 0) + 1;
+            $next_version = implode('.', $parts);
             return array(
-                'headers' => array('location' => 'https://github.com/portallcomua/UA-Admin-menu/releases/tag/v' . (defined('UAAM_VERSION') ? UAAM_VERSION : '1.2.4')),
+                'headers' => array('location' => 'https://github.com/portallcomua/UA-Admin-menu/releases/tag/v' . $next_version),
                 'body' => '',
                 'response' => array('code' => 302),
             );
