@@ -48,7 +48,7 @@ def draw_icon(size):
     d.polygon([box((size*.09, size*.23))[0:2], box((size*.137, size*.175))[0:2], box((size*.185, size*.23))[0:2]], fill=white)
     d.rounded_rectangle(box((size*.105, size*.455, size*.18, size*.53)), radius=int(size*.018*scale), fill=white)
     d.rectangle(box((size*.13, size*.43, size*.155, size*.55)), fill=white)
-    d.ellipse(box((size*.12, size*.70, size*.17, size*.75)), outline=white, width=max(2, int(size*.012*scale))
+    d.ellipse(box((size*.12, size*.70, size*.17, size*.75)), outline=white, width=max(2, int(size*.012*scale)))
     for y in (size*.25, size*.49, size*.73):
         d.ellipse(box((size*.22, y, size*.255, y+size*.035)), fill=cyan)
 
