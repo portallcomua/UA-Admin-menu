@@ -259,6 +259,14 @@ function uaam_admin_menu() {
 }
 add_action('admin_menu', 'uaam_admin_menu', 9999);
 
+function uaam_plugin_action_links($links) {
+    $settings_url = admin_url('admin.php?page=' . UAAM_SLUG);
+    $settings_link = '<a href="' . esc_url($settings_url) . '">' . esc_html(uaam_text('Налаштування', 'Settings')) . '</a>';
+    array_unshift($links, $settings_link);
+    return $links;
+}
+add_filter('plugin_action_links_' . plugin_basename(UAAM_FILE), 'uaam_plugin_action_links');
+
 function uaam_settings_page() {
     if (!current_user_can('manage_options')) return;
     $selected_role = '';
@@ -378,10 +386,11 @@ function uaam_render_pro_box() {
     $service_getter = '\\UAPM\\PayBox\\upb_service_id';
     $premium_check = '\\UAPM\\PayBox\\wcc_check_user_premium';
     $buy_button = '\\UAPM\\PayBox\\upb_buy_button';
+    $frontend_class = '\\UAPM\\PayBox\\UPB_Frontend';
     if (function_exists($service_getter)) {
         $service_id = (int) call_user_func($service_getter, 'ua-admin-menu');
     }
-    if (!$service_id || !function_exists($buy_button)) {
+    if (!$service_id) {
         return;
     }
     $is_active = function_exists('uaam_pro_is_active')
@@ -392,8 +401,11 @@ function uaam_render_pro_box() {
     echo '<span>' . esc_html(uaam_text('1 сайт + localhost. Без щорічних платежів.', '1 website + localhost. No annual payments.')) . '</span>';
     if ($is_active) {
         echo '<span class="uaam-pro-active">' . esc_html(uaam_text('Ліцензія активна', 'License active')) . '</span>';
-    } else {
+    } elseif (class_exists($frontend_class) && method_exists($frontend_class, 'need') && function_exists($buy_button)) {
         echo call_user_func($buy_button, $service_id, uaam_text('Купити PRO — $9.99', 'Buy PRO — $9.99'), 'uaam-pro-buy');
+    } elseif (class_exists($frontend_class) && method_exists($frontend_class, 'require_assets')) {
+        call_user_func(array($frontend_class, 'require_assets'));
+        echo '<button type="button" class="upb-btn upb-btn--inline uaam-pro-buy" data-upb-buy="' . (int) $service_id . '">' . esc_html(uaam_text('Купити PRO — $9.99', 'Buy PRO — $9.99')) . '</button>';
     }
     echo '</div>';
 }
