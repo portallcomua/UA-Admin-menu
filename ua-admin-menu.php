@@ -226,12 +226,14 @@ function uaam_render_nodes($nodes) {
         if ($type === 'group') {
             echo '<strong class="uaam-item-label">' . esc_html($display_label) . '</strong>';
             echo '<span class="uaam-badge-inactive">' . esc_html(uaam_text('Неактивний заголовок · акордеон + виїзд вправо', 'Inactive heading · accordion + flyout')) . '</span>';
+            echo '<select class="uaam-parent-select" aria-label="' . esc_attr(uaam_text('Батьківський пункт', 'Parent item')) . '" title="' . esc_attr(uaam_text('Вибрати батьківський пункт меню', 'Choose parent menu item')) . '"></select>';
             echo '<button type="button" class="button-link uaam-unnest" title="' . esc_attr(uaam_text('Винести на рівень вище', 'Move out one level')) . '">↖ ' . esc_html(uaam_text('Вище', 'Out')) . '</button>';
             echo '<button type="button" class="button-link uaam-indent" title="' . esc_attr(uaam_text('Зробити підпунктом пункту вище', 'Nest under previous item')) . '">↳ ' . esc_html(uaam_text('Підпункт', 'Nest')) . '</button>';
             echo '<button type="button" class="button-link uaam-rename">' . esc_html(uaam_text('Перейменувати', 'Rename')) . '</button>';
             echo '<button type="button" class="button-link uaam-delete" title="' . esc_attr(uaam_text('Видалити заголовок (підпункти залишаться)', 'Delete heading (children remain)')) . '">' . esc_html(uaam_text('Видалити', 'Delete')) . '</button>';
         } else {
             echo '<span class="uaam-item-label">' . esc_html($display_label) . '</span>';
+            echo '<select class="uaam-parent-select" aria-label="' . esc_attr(uaam_text('Батьківський пункт', 'Parent item')) . '" title="' . esc_attr(uaam_text('Вибрати батьківський пункт меню', 'Choose parent menu item')) . '"></select>';
             echo '<button type="button" class="button-link uaam-unnest" title="' . esc_attr(uaam_text('Винести на рівень вище', 'Move out one level')) . '">↖ ' . esc_html(uaam_text('Вище', 'Out')) . '</button>';
             echo '<button type="button" class="button-link uaam-indent" title="' . esc_attr(uaam_text('Зробити підпунктом пункту вище', 'Nest under previous item')) . '">↳ ' . esc_html(uaam_text('Підпункт', 'Nest')) . '</button>';
             echo '<button type="button" class="button-link uaam-reset-item" title="' . esc_attr(uaam_text('Повернути пункт на стандартне місце в меню WordPress', 'Return item to default WordPress menu position')) . '">' . esc_html(uaam_text('На місце', 'Reset position')) . '</button>';
@@ -634,6 +636,9 @@ function uaam_enqueue_admin($hook) {
             'resetItem' => uaam_text('На місце', 'Reset position'),
             'nestItem' => uaam_text('Підпункт', 'Nest'),
             'unnestItem' => uaam_text('Вище', 'Out'),
+            'parentLabel' => uaam_text('Батьківський пункт', 'Parent item'),
+            'parentRoot' => uaam_text('↑ Корінь меню', '↑ Menu root'),
+            'parentHeadingSuffix' => uaam_text(' (заголовок)', ' (heading)'),
             'expand' => uaam_text('Розгорнути підпункти', 'Expand submenu'),
             'collapse' => uaam_text('Згорнути підпункти', 'Collapse submenu'),
             'badge' => uaam_text('Неактивний заголовок · акордеон + виїзд вправо', 'Inactive heading · accordion + flyout')
@@ -700,11 +705,13 @@ function uaam_enqueue_admin($hook) {
     $row.append($label);
     if(group){
       $row.append($('<span class="uaam-badge-inactive"></span>').text(UAAM.strings.badge));
+      $row.append($('<select class="uaam-parent-select"></select>').attr('aria-label',UAAM.strings.parentLabel).attr('title',UAAM.strings.parentLabel));
       $row.append(makeButton('uaam-unnest','↖ '+UAAM.strings.unnestItem));
       $row.append(makeButton('uaam-indent','↳ '+UAAM.strings.nestItem));
       $row.append(makeButton('uaam-rename',UAAM.strings.rename));
       $row.append(makeButton('uaam-delete',UAAM.strings.delete));
     }else{
+      $row.append($('<select class="uaam-parent-select"></select>').attr('aria-label',UAAM.strings.parentLabel).attr('title',UAAM.strings.parentLabel));
       $row.append(makeButton('uaam-unnest','↖ '+UAAM.strings.unnestItem));
       $row.append(makeButton('uaam-indent','↳ '+UAAM.strings.nestItem));
       $row.append(makeButton('uaam-reset-item',UAAM.strings.resetItem));
@@ -721,11 +728,39 @@ function uaam_enqueue_admin($hook) {
     $li.append($row,$children);
     return $li;
   }
+  function refreshParentSelects(){
+    var opts=[];
+    function walk($list,depth){
+      $list.children('li.uaam-sort-item').each(function(){
+        var $li=$(this), id=$li.attr('data-id')||'', type=$li.attr('data-type')||'item';
+        var label=$li.children('.uaam-row').find('.uaam-item-label').first().text().trim();
+        if(id)opts.push({id:id,label:label,type:type,depth:depth,el:this});
+        walk($li.children('.uaam-sort-list'),depth+1);
+      });
+    }
+    walk($('#uaam-root'),0);
+    $('#uaam-root li.uaam-sort-item').each(function(){
+      var li=this, $li=$(li), $sel=$li.children('.uaam-row').find('.uaam-parent-select');
+      if(!$sel.length)return;
+      var curParent=$li.parent().closest('li.uaam-sort-item').attr('data-id')||'';
+      $sel.empty().append($('<option value=""></option>').text(UAAM.strings.parentRoot));
+      opts.forEach(function(o){
+        if(li===o.el || li.contains(o.el))return;
+        var prefix='';
+        for(var d=0;d<o.depth;d++)prefix+='\u00A0\u00A0';
+        if(o.depth>0)prefix+='↳ ';
+        var text=prefix+o.label+(o.type==='group'?UAAM.strings.parentHeadingSuffix:'');
+        $sel.append($('<option></option>').val(o.id).text(text));
+      });
+      $sel.val(curParent);
+    });
+  }
   function rebuild(nodes){
     restoring=true;
     var $root=$('#uaam-root').empty();
     (nodes||[]).forEach(function(node){$root.append(buildNode(node));});
     initLists();
+    refreshParentSelects();
     applyFilters();
     restoring=false;
     syncHistoryButtons();
@@ -738,7 +773,7 @@ function uaam_enqueue_admin($hook) {
         connectWith:'.uaam-sort-list',
         items:'> li.uaam-sort-item',
         handle:'.uaam-row',
-        cancel:'.uaam-toggle,.uaam-indent,.uaam-unnest,.uaam-rename,.uaam-delete,.uaam-restore,.uaam-reset-item,.uaam-hide-toggle',
+        cancel:'.uaam-toggle,.uaam-parent-select,.uaam-indent,.uaam-unnest,.uaam-rename,.uaam-delete,.uaam-restore,.uaam-reset-item,.uaam-hide-toggle',
         placeholder:'uaam-placeholder',
         tolerance:'pointer',
         forcePlaceholderSize:true,
@@ -757,6 +792,7 @@ function uaam_enqueue_admin($hook) {
         stop:function(e,ui){
           $('body').removeClass('uaam-dragging');
           if(ui&&ui.item)ui.item.css({position:'',top:'',left:'',zIndex:''});
+          refreshParentSelects();
           remember();
         }
       }).disableSelection();
@@ -793,29 +829,42 @@ function uaam_enqueue_admin($hook) {
   }
   $(function(){
     initLists();
+    refreshParentSelects();
     history=[snapshot()];syncHistoryButtons();
     $('#uaam-add-group').on('click',function(){
       var label=window.prompt(UAAM.strings.group);if(!label||!label.trim())return;
-      $('#uaam-root').prepend(makeGroup(label.trim()));initLists();remember();
+      $('#uaam-root').prepend(makeGroup(label.trim()));initLists();refreshParentSelects();remember();
     });
     $(document).on('click','.uaam-toggle',function(e){e.preventDefault();e.stopPropagation();toggleItem($(this).closest('.uaam-sort-item'));});
+    $(document).on('change','.uaam-parent-select',function(){
+      var $li=$(this).closest('.uaam-sort-item'), targetId=$(this).val()||'';
+      if(!targetId){
+        $('#uaam-root').append($li);
+      }else{
+        var $target=$('#uaam-root li.uaam-sort-item').filter(function(){return $(this).attr('data-id')===targetId;}).first();
+        if(!$target.length || $li[0]===$target[0] || $li[0].contains($target[0])){refreshParentSelects();return;}
+        $target.removeClass('uaam-collapsed');
+        $target.children('.uaam-sort-list').append($li);
+      }
+      initLists();refreshParentSelects();remember();
+    });
     $(document).on('click','.uaam-indent',function(e){
       e.preventDefault();e.stopPropagation();
       var $li=$(this).closest('.uaam-sort-item'), $prev=$li.prev('.uaam-sort-item');
       if(!$prev.length)return;
       $prev.removeClass('uaam-collapsed');
       $prev.children('.uaam-sort-list').append($li);
-      initLists();remember();
+      initLists();refreshParentSelects();remember();
     });
     $(document).on('click','.uaam-unnest',function(e){
       e.preventDefault();e.stopPropagation();
       var $li=$(this).closest('.uaam-sort-item'), $parent=$li.parent().closest('.uaam-sort-item');
       if(!$parent.length)return;
       $li.insertAfter($parent);
-      initLists();remember();
+      initLists();refreshParentSelects();remember();
     });
     $(document).on('click','.uaam-row',function(e){
-      if($(e.target).closest('.uaam-toggle,.uaam-indent,.uaam-unnest,.uaam-rename,.uaam-delete,.uaam-restore,.uaam-reset-item,.uaam-hide-toggle,.uaam-drag').length)return;
+      if($(e.target).closest('.uaam-toggle,.uaam-parent-select,.uaam-indent,.uaam-unnest,.uaam-rename,.uaam-delete,.uaam-restore,.uaam-reset-item,.uaam-hide-toggle,.uaam-drag').length)return;
       toggleItem($(this).closest('.uaam-sort-item'));
     });
     $(document).on('click','.uaam-rename',function(){
@@ -825,10 +874,11 @@ function uaam_enqueue_admin($hook) {
       if(val===null)return;
       val=val.trim();
       if(isGroup){
-        if(val){$label.text(val);$li.attr('data-orig-label',val);remember();}
+        if(val){$label.text(val);$li.attr('data-orig-label',val);refreshParentSelects();remember();}
       }else{
         $li.attr('data-custom-label',val);
         $label.text(val||$li.attr('data-orig-label')||'');
+        refreshParentSelects();
         remember();
       }
     });
@@ -838,6 +888,7 @@ function uaam_enqueue_admin($hook) {
       if($li.attr('data-type')==='group'){
         $li.children('.uaam-sort-list').children('.uaam-sort-item').each(function(){$(this).insertBefore($li);});
         $li.remove();
+        refreshParentSelects();
         remember();
       }
     });
@@ -988,7 +1039,7 @@ function uaam_enqueue_admin($hook) {
 JS;
     wp_add_inline_script('uaam-admin', $js);
 
-    $css = '.uaam-wrap{max-width:960px}.uaam-pro-card{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#fff;border:1px solid #c3c4c7;padding:12px 14px;margin:14px 0;max-width:840px}.uaam-pro-active{font-weight:600;color:#16803c}.uaam-pro-buy{margin-left:auto}.uaam-layout-scope,.uaam-variants-bar,.uaam-updater-bar{max-width:840px;margin:14px 0;padding:12px 14px;background:#fff;border:1px solid #c3c4c7;border-radius:4px}.uaam-update-status{margin-top:8px;font-weight:600;color:#1d2327;display:flex;align-items:center;flex-wrap:wrap;gap:6px}.uaam-variants-header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.uaam-variants-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.uaam-variants-controls select{min-width:220px}.uaam-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0 10px}.uaam-filter-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px}.uaam-filter-btn.is-active{background:#2271b1;color:#fff;border-color:#2271b1}.uaam-editor{max-width:840px}.uaam-sort-list{list-style:none;margin:0 0 0 22px;min-height:22px;padding:4px}.uaam-editor>#uaam-root{margin-left:0;background:#fff;border:1px solid #c3c4c7;padding:12px}.uaam-sort-item{margin:5px 0}.uaam-sort-item.uaam-collapsed>.uaam-sort-list{display:none}.uaam-sort-item[data-type=group]>.uaam-sort-list{display:block;min-height:26px;border:1px dashed #8cabc5;border-radius:3px;background:#fafcff}.uaam-sort-item[data-type=group].uaam-collapsed>.uaam-sort-list:not(:empty){display:none}.uaam-sort-item[data-type=group].uaam-collapsed>.uaam-sort-list:empty{display:block}body.uaam-dragging #uaam-root .uaam-sort-list{display:block!important;min-height:28px;border:1px dashed #8cabc5;border-radius:3px;background:#fafcff;margin-top:4px}.uaam-toggle{border:0;background:transparent;padding:0 2px;cursor:pointer;color:#50575e;display:inline-flex;align-items:center}.uaam-toggle .dashicons{font-size:18px;width:18px;height:18px}.uaam-row{display:flex;align-items:center;gap:9px;min-height:38px;padding:5px 10px;background:#f6f7f7;border:1px solid #c3c4c7;border-radius:3px;cursor:move}.uaam-drag{cursor:move;color:#646970}.uaam-sort-item[data-type=group]>.uaam-row{background:#eaf3fb;border-color:#8cabc5}.uaam-badge-inactive{font-size:11px;color:#3c434a;margin-left:4px}.uaam-row .uaam-unnest{margin-left:auto}#uaam-root>.uaam-sort-item>.uaam-row>.uaam-unnest{display:none}#uaam-root .uaam-sort-item:first-child>.uaam-row>.uaam-indent{display:none}.uaam-hide-toggle{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#50575e;white-space:nowrap;cursor:pointer}.uaam-hide-toggle input{margin:0}.uaam-row .uaam-delete{color:#b32d2e}.uaam-row .uaam-restore{display:none;color:#2271b1;font-weight:600}.uaam-hidden-item>.uaam-row{opacity:.55;background:#f0f0f1}.uaam-hidden-item>.uaam-row .uaam-hide-toggle{display:none}.uaam-hidden-item>.uaam-row .uaam-restore{display:inline}.uaam-placeholder{height:40px;border:2px dashed #2271b1;background:#f0f6fc;margin:5px 0}#uaam-status{font-weight:600;color:#16803c}';
+    $css = '.uaam-wrap{max-width:960px}.uaam-pro-card{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#fff;border:1px solid #c3c4c7;padding:12px 14px;margin:14px 0;max-width:840px}.uaam-pro-active{font-weight:600;color:#16803c}.uaam-pro-buy{margin-left:auto}.uaam-layout-scope,.uaam-variants-bar,.uaam-updater-bar{max-width:840px;margin:14px 0;padding:12px 14px;background:#fff;border:1px solid #c3c4c7;border-radius:4px}.uaam-update-status{margin-top:8px;font-weight:600;color:#1d2327;display:flex;align-items:center;flex-wrap:wrap;gap:6px}.uaam-variants-header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.uaam-variants-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.uaam-variants-controls select{min-width:220px}.uaam-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0 10px}.uaam-filter-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px}.uaam-filter-btn.is-active{background:#2271b1;color:#fff;border-color:#2271b1}.uaam-editor{max-width:840px}.uaam-sort-list{list-style:none;margin:0 0 0 22px;min-height:22px;padding:4px}.uaam-editor>#uaam-root{margin-left:0;background:#fff;border:1px solid #c3c4c7;padding:12px}.uaam-sort-item{margin:5px 0}.uaam-sort-item.uaam-collapsed>.uaam-sort-list{display:none}.uaam-sort-item[data-type=group]>.uaam-sort-list{display:block;min-height:26px;border:1px dashed #8cabc5;border-radius:3px;background:#fafcff}.uaam-sort-item[data-type=group].uaam-collapsed>.uaam-sort-list:not(:empty){display:none}.uaam-sort-item[data-type=group].uaam-collapsed>.uaam-sort-list:empty{display:block}body.uaam-dragging #uaam-root .uaam-sort-list{display:block!important;min-height:28px;border:1px dashed #8cabc5;border-radius:3px;background:#fafcff;margin-top:4px}.uaam-toggle{border:0;background:transparent;padding:0 2px;cursor:pointer;color:#50575e;display:inline-flex;align-items:center}.uaam-toggle .dashicons{font-size:18px;width:18px;height:18px}.uaam-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-height:38px;padding:5px 10px;background:#f6f7f7;border:1px solid #c3c4c7;border-radius:3px;cursor:move}.uaam-drag{cursor:move;color:#646970}.uaam-sort-item[data-type=group]>.uaam-row{background:#eaf3fb;border-color:#8cabc5}.uaam-badge-inactive{font-size:11px;color:#3c434a;margin-left:4px}.uaam-row .uaam-parent-select{margin-left:auto;max-width:170px;font-size:12px;min-height:28px}#uaam-root>.uaam-sort-item>.uaam-row>.uaam-unnest{display:none}#uaam-root .uaam-sort-item:first-child>.uaam-row>.uaam-indent{display:none}.uaam-hide-toggle{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#50575e;white-space:nowrap;cursor:pointer}.uaam-hide-toggle input{margin:0}.uaam-row .uaam-delete{color:#b32d2e}.uaam-row .uaam-restore{display:none;color:#2271b1;font-weight:600}.uaam-hidden-item>.uaam-row{opacity:.55;background:#f0f0f1}.uaam-hidden-item>.uaam-row .uaam-hide-toggle{display:none}.uaam-hidden-item>.uaam-row .uaam-restore{display:inline}.uaam-placeholder{height:40px;border:2px dashed #2271b1;background:#f0f6fc;margin:5px 0}#uaam-status{font-weight:600;color:#16803c}';
     wp_register_style('uaam-admin-style', false, array(), UAAM_VERSION);
     wp_enqueue_style('uaam-admin-style');
     wp_add_inline_style('uaam-admin-style', $css);
@@ -1048,6 +1099,9 @@ function uaam_apply_user_layout() {
             'restore' => uaam_text('Увімкнути', 'Enable'),
             'nestItem' => uaam_text('Зробити підпунктом попереднього', 'Nest under previous item'),
             'unnestItem' => uaam_text('Винести на рівень вище', 'Move up one level'),
+            'parentPrefix' => uaam_text('↳ Батько: ', '↳ Parent: '),
+            'parentRoot' => uaam_text('↳ Батько: Корінь меню', '↳ Parent: Menu root'),
+            'parentHeadingSuffix' => uaam_text(' (заголовок)', ' (heading)'),
             'switchVariant' => uaam_text('Варіанти меню', 'Menu variants')
         )
     );
@@ -1449,22 +1503,71 @@ CSS;
     $('#adminmenu li').each(function(){
       var li=this;
       if(li.classList.contains('wp-menu-separator')||li.classList.contains('wp-submenu-head'))return;
-      if(li.querySelector(':scope > .uaam-live-actions'))return;
-      var actions=document.createElement('div');actions.className='uaam-live-actions';
-      var unnest=document.createElement('button');unnest.type='button';unnest.className='uaam-live-unnest';unnest.textContent='↖';
-      unnest.setAttribute('title',cfg.strings.unnestItem||'Out');actions.appendChild(unnest);
-      var nest=document.createElement('button');nest.type='button';nest.className='uaam-live-indent';nest.textContent='↳';
-      nest.setAttribute('title',cfg.strings.nestItem||'Nest');actions.appendChild(nest);
-      if(li.classList.contains('uaam-custom-group')){
-        var rename=document.createElement('button');rename.type='button';rename.className='uaam-live-rename';rename.textContent='✎';
-        rename.setAttribute('title',cfg.strings.rename||'Rename');actions.appendChild(rename);
-        var remove=document.createElement('button');remove.type='button';remove.className='uaam-live-delete-group';remove.textContent='×';
-        remove.setAttribute('title',cfg.strings.delete||'Delete');actions.appendChild(remove);
-      }else{
-        var hide=document.createElement('button');hide.type='button';hide.className='uaam-live-hide';hide.textContent='×';
-        hide.setAttribute('title',cfg.strings.hide||'Hide');actions.appendChild(hide);
+      if(!li.querySelector(':scope > .uaam-live-actions')){
+        var actions=document.createElement('div');actions.className='uaam-live-actions';
+        var unnest=document.createElement('button');unnest.type='button';unnest.className='uaam-live-unnest';unnest.textContent='↖';
+        unnest.setAttribute('title',cfg.strings.unnestItem||'Out');actions.appendChild(unnest);
+        var nest=document.createElement('button');nest.type='button';nest.className='uaam-live-indent';nest.textContent='↳';
+        nest.setAttribute('title',cfg.strings.nestItem||'Nest');actions.appendChild(nest);
+        if(li.classList.contains('uaam-custom-group')){
+          var rename=document.createElement('button');rename.type='button';rename.className='uaam-live-rename';rename.textContent='✎';
+          rename.setAttribute('title',cfg.strings.rename||'Rename');actions.appendChild(rename);
+          var remove=document.createElement('button');remove.type='button';remove.className='uaam-live-delete-group';remove.textContent='×';
+          remove.setAttribute('title',cfg.strings.delete||'Delete');actions.appendChild(remove);
+        }else{
+          var hide=document.createElement('button');hide.type='button';hide.className='uaam-live-hide';hide.textContent='×';
+          hide.setAttribute('title',cfg.strings.hide||'Hide');actions.appendChild(hide);
+        }
+        li.appendChild(actions);
       }
-      li.appendChild(actions);
+      if(!li.querySelector(':scope > .uaam-live-parent-wrap')){
+        var wrap=document.createElement('div');wrap.className='uaam-live-parent-wrap';
+        var sel=document.createElement('select');sel.className='uaam-live-parent';
+        wrap.appendChild(sel);
+        var sub=li.querySelector(':scope > ul.wp-submenu');
+        if(sub)li.insertBefore(wrap,sub);else li.appendChild(wrap);
+      }
+    });
+  }
+  function liveNodeId(li){
+    if(!li)return '';
+    var anchor=li.querySelector(':scope > a');
+    return li.getAttribute('data-uaam-id')||(li.classList.contains('uaam-custom-group')?(li.getAttribute('data-uaam-group')||''):(li.id||normalizeSlugFromHref(anchor?(anchor.getAttribute('href')||''):'')));
+  }
+  function liveNodeLabel(li){
+    var name=li.querySelector(':scope > a .wp-menu-name')||li.querySelector(':scope > a');
+    return name?name.textContent.trim():'';
+  }
+  function refreshLiveParentSelects(){
+    if(!liveMenu)return;
+    var opts=[];
+    function walk(list,depth){
+      listItems($(list)).each(function(){
+        var li=this;
+        if(li.classList.contains('uaam-live-hidden')||li.getAttribute('data-uaam-hidden')==='1')return;
+        var id=liveNodeId(li);
+        if(id)opts.push({id:id,label:liveNodeLabel(li)||id,group:li.classList.contains('uaam-custom-group'),depth:depth,el:li});
+        var sub=li.querySelector(':scope > ul.wp-submenu');
+        if(sub)walk(sub,depth+1);
+      });
+    }
+    walk(liveMenu,0);
+    $('#adminmenu li').each(function(){
+      var li=this, sel=li.querySelector(':scope > .uaam-live-parent-wrap > .uaam-live-parent');
+      if(!sel)return;
+      var parentUl=li.parentNode, parentLi=parentUl&&parentUl.id!=='adminmenu'?parentUl.closest('li'):null;
+      var curParent=parentLi?liveNodeId(parentLi):'';
+      sel.innerHTML='';
+      var rootOpt=document.createElement('option');rootOpt.value='';rootOpt.textContent=cfg.strings.parentRoot||'Root';sel.appendChild(rootOpt);
+      opts.forEach(function(o){
+        if(li===o.el||li.contains(o.el))return;
+        var opt=document.createElement('option');opt.value=o.id;
+        var prefix='';
+        for(var d=0;d<o.depth;d++)prefix+='\u00A0\u00A0';
+        opt.textContent=prefix+(cfg.strings.parentPrefix||'↳ ')+o.label+(o.group?(cfg.strings.parentHeadingSuffix||' (group)'):'');
+        sel.appendChild(opt);
+      });
+      sel.value=curParent;
     });
   }
   function ensureDropLists(){
@@ -1498,7 +1601,7 @@ CSS;
       $list.sortable({
         connectWith:'#adminmenu, #adminmenu .wp-submenu',
         items:'> li:not(.wp-menu-separator):not(.wp-submenu-head)',
-        handle:'.uaam-live-handle',cancel:'.wp-submenu-head,.uaam-live-actions',
+        handle:'.uaam-live-handle',cancel:'.wp-submenu-head,.uaam-live-actions,.uaam-live-parent-wrap,.uaam-live-parent',
         tolerance:'pointer',placeholder:'uaam-live-placeholder',forcePlaceholderSize:true,dropOnEmpty:true,
         start:function(){
           $('body').addClass('uaam-dragging');
@@ -1509,7 +1612,7 @@ CSS;
         stop:function(e,ui){
           if(ui&&ui.item)ui.item.css({position:'',top:'',left:'',zIndex:''});
           $('body').removeClass('uaam-dragging');
-          finalizeDropLists();addHandles();addLiveActions();initSortables();remember();
+          finalizeDropLists();addHandles();addLiveActions();initSortables();refreshLiveParentSelects();remember();
         }
       }).disableSelection();
     });
@@ -1536,19 +1639,19 @@ CSS;
     var ul=document.createElement('ul');ul.className='wp-submenu wp-submenu-wrap uaam-drop-target';
     var head=document.createElement('li');head.className='wp-submenu-head';head.textContent=label.trim();ul.appendChild(head);
     li.appendChild(ul);liveMenu.insertBefore(li,liveMenu.firstChild);
-    addHandles();addLiveActions();initSortables();remember();
+    addHandles();addLiveActions();initSortables();refreshLiveParentSelects();remember();
   }
   function restoreLiveJson(nodes){
     restoring=true;
     applyLayout(nodes);
-    ensureDropLists();addHandles();addLiveActions();initSortables();
+    ensureDropLists();addHandles();addLiveActions();initSortables();refreshLiveParentSelects();
     restoring=false;
     syncHistory();
   }
   function initLiveDrag(){
     liveMenu=document.getElementById('adminmenu');if(!liveMenu||!$.fn.sortable)return;
     $('body').addClass('uaam-drag-mode');
-    ensureDropLists();addHandles();addLiveActions();initSortables();
+    ensureDropLists();addHandles();addLiveActions();initSortables();refreshLiveParentSelects();
     var oldBar=document.getElementById('uaam-live-bar');if(oldBar)oldBar.remove();
     var bar=document.createElement('div');bar.id='uaam-live-bar';
     var msg=document.createElement('strong');msg.textContent='UA Admin Menu';
@@ -1574,6 +1677,23 @@ CSS;
     }
     bar.appendChild(save);bar.appendChild(off);document.body.appendChild(bar);
 
+    $(document).off('change.uaamLiveParent').on('change.uaamLiveParent','.uaam-live-parent',function(e){
+      e.stopPropagation();
+      var li=this.closest('li'), targetId=this.value||'';
+      if(!targetId){
+        liveMenu.appendChild(li);
+      }else{
+        var targetLi=null;
+        $('#adminmenu li').each(function(){if(liveNodeId(this)===targetId&&!targetLi)targetLi=this;});
+        if(!targetLi||li===targetLi||li.contains(targetLi)){refreshLiveParentSelects();return;}
+        ensureDropLists();
+        if(targetLi.classList.contains('uaam-custom-group'))targetLi.classList.add('uaam-acc-open');
+        var targetUl=targetLi.querySelector(':scope > ul.wp-submenu');
+        if(targetUl)targetUl.appendChild(li);
+      }
+      finalizeDropLists();addHandles();addLiveActions();initSortables();refreshLiveParentSelects();remember();
+    });
+
     $(document).off('click.uaamLive').on('click.uaamLive','.uaam-live-indent',function(e){
       e.preventDefault();e.stopPropagation();
       var li=this.closest('li'), prev=li.previousElementSibling;
@@ -1581,25 +1701,25 @@ CSS;
       if(!prev)return;
       ensureDropLists();
       var targetUl=prev.querySelector(':scope > ul.wp-submenu');
-      if(targetUl){targetUl.appendChild(li);finalizeDropLists();addHandles();addLiveActions();initSortables();remember();}
+      if(targetUl){targetUl.appendChild(li);finalizeDropLists();addHandles();addLiveActions();initSortables();refreshLiveParentSelects();remember();}
     }).on('click.uaamLive','.uaam-live-unnest',function(e){
       e.preventDefault();e.stopPropagation();
       var li=this.closest('li'), parentUl=li.parentNode, parentLi=parentUl?parentUl.closest('li'):null;
       if(!parentLi || !parentLi.parentNode)return;
       parentLi.parentNode.insertBefore(li,parentLi.nextSibling);
-      finalizeDropLists();addHandles();addLiveActions();initSortables();remember();
+      finalizeDropLists();addHandles();addLiveActions();initSortables();refreshLiveParentSelects();remember();
     }).on('click.uaamLive','.uaam-live-rename',function(e){
       e.preventDefault();e.stopPropagation();var li=this.closest('li'),name=li.querySelector(':scope > a .wp-menu-name');
-      var value=window.prompt(cfg.strings.rename,name?name.textContent:'');if(value&&value.trim()){if(name)name.textContent=value.trim();var head=li.querySelector(':scope > ul .wp-submenu-head');if(head)head.textContent=value.trim();remember();}
+      var value=window.prompt(cfg.strings.rename,name?name.textContent:'');if(value&&value.trim()){if(name)name.textContent=value.trim();var head=li.querySelector(':scope > ul .wp-submenu-head');if(head)head.textContent=value.trim();refreshLiveParentSelects();remember();}
     }).on('click.uaamLive','.uaam-live-delete-group',function(e){
       e.preventDefault();e.stopPropagation();var li=this.closest('li'),parent=li.parentNode,sub=li.querySelector(':scope > ul.wp-submenu');
-      if(sub){listItems($(sub)).each(function(){parent.insertBefore(this,li);});}li.remove();remember();
+      if(sub){listItems($(sub)).each(function(){parent.insertBefore(this,li);});}li.remove();refreshLiveParentSelects();remember();
     }).on('click.uaamLive','.uaam-live-hide',function(e){
-      e.preventDefault();e.stopPropagation();var li=this.closest('li');li.setAttribute('data-uaam-hidden','1');li.classList.add('uaam-live-hidden');li.style.display='none';remember();
+      e.preventDefault();e.stopPropagation();var li=this.closest('li');li.setAttribute('data-uaam-hidden','1');li.classList.add('uaam-live-hidden');li.style.display='none';refreshLiveParentSelects();remember();
     });
 
     var style=document.createElement('style');style.id='uaam-live-style';
-    style.textContent='body.uaam-drag-mode #adminmenu li > ul.wp-submenu{position:relative!important;left:auto!important;top:auto!important;width:auto!important;margin-left:12px!important}body.uaam-dragging #adminmenu ul.wp-submenu{display:block!important;min-height:28px!important;border:1px dashed #72aee6!important;background:rgba(114,174,230,.12)!important}#adminmenu .uaam-live-handle{position:absolute;right:5px;top:50%;transform:translateY(-50%);z-index:100000;display:inline-flex;align-items:center;justify-content:center;cursor:move;opacity:.95;width:22px;height:22px}#adminmenu li{position:relative}#adminmenu .uaam-live-actions{display:none;position:absolute;right:28px;top:4px;z-index:99999;gap:3px}#adminmenu li:hover>.uaam-live-actions{display:flex}#adminmenu .uaam-live-actions button{border:0;border-radius:3px;background:#1d2327;color:#fff;cursor:pointer;padding:1px 5px;font-size:12px;line-height:20px}#adminmenu .uaam-live-actions button:hover{background:#2271b1}#adminmenu .uaam-live-actions button.uaam-live-hide:hover,#adminmenu .uaam-live-actions button.uaam-live-delete-group:hover{background:#b32d2e}#adminmenu .uaam-live-hidden{display:none!important}#uaam-live-bar{position:fixed;z-index:999999;bottom:18px;right:22px;background:#1d2327;color:#fff;padding:10px 14px;border-radius:6px;display:flex;gap:8px;align-items:center;box-shadow:0 4px 18px rgba(0,0,0,.35)}#uaam-live-bar .button{margin:0}';
+    style.textContent='body.uaam-drag-mode #adminmenu li > ul.wp-submenu{position:relative!important;left:auto!important;top:auto!important;width:auto!important;margin-left:12px!important}body.uaam-dragging #adminmenu ul.wp-submenu{display:block!important;min-height:28px!important;border:1px dashed #72aee6!important;background:rgba(114,174,230,.12)!important}#adminmenu .uaam-live-handle{position:absolute;right:5px;top:16px;transform:translateY(-50%);z-index:100000;display:inline-flex;align-items:center;justify-content:center;cursor:move;opacity:.95;width:22px;height:22px}#adminmenu li{position:relative}#adminmenu .uaam-live-actions{display:none;position:absolute;right:28px;top:4px;z-index:99999;gap:3px}#adminmenu li:hover>.uaam-live-actions,#adminmenu li:focus-within>.uaam-live-actions{display:flex}#adminmenu .uaam-live-actions button{border:0;border-radius:3px;background:#1d2327;color:#fff;cursor:pointer;padding:1px 5px;font-size:12px;line-height:20px}#adminmenu .uaam-live-actions button:hover{background:#2271b1}#adminmenu .uaam-live-actions button.uaam-live-hide:hover,#adminmenu .uaam-live-actions button.uaam-live-delete-group:hover{background:#b32d2e}#adminmenu .uaam-live-parent-wrap{padding:2px 8px 6px}#adminmenu .uaam-live-parent{width:100%;max-width:100%;background:#161b1e;color:#dcdcde;border:1px solid rgba(255,255,255,.15);border-radius:3px;font-size:11px;padding:2px 4px;min-height:24px}#adminmenu .uaam-live-hidden{display:none!important}#uaam-live-bar{position:fixed;z-index:999999;bottom:18px;right:22px;background:#1d2327;color:#fff;padding:10px 14px;border-radius:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:94vw;box-shadow:0 4px 18px rgba(0,0,0,.35)}#uaam-live-bar .button{margin:0}';
     document.head.appendChild(style);
     liveHistory=[snapshot()];liveFuture=[];syncHistory();
   }
